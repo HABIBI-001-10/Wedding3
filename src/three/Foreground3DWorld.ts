@@ -1,395 +1,266 @@
 import * as THREE from 'three';
+import { bloomGeometry, foliageGeometry, grassGeometry, petalGeometry } from './roseGeometry';
+import { applyWind, windUniforms } from './windShaders';
+import { relief } from '../utils/roseTextures';
+import { clamp, seeded, smooth, type WindState } from '../utils/windNoise';
 import type { QualityProfile } from './qualityTier';
-import {
-  createGrassTuftGeometry,
-  createRoseBloomGeometry,
-  createRoseStemAndFoliageGeometry,
-  createSinglePetalGeometry,
-} from './roseGeometry';
-import { applyBotanicalWindShader, createSharedWindUniforms, type WindUniforms } from './windShaders';
-import { buildRosePetalTextures, type RosePetalTextureSet } from '../utils/roseTextures';
-import type { WindState } from '../utils/windNoise';
 
-interface Petal3DItem {
-  pos: THREE.Vector3;
-  vel: THREE.Vector3;
-  rx: number;
-  ry: number;
-  rz: number;
-  vrx: number;
-  vry: number;
-  vrz: number;
-  scale: number;
-  phase: number;
-  variant: number;
-  isNearBokeh: boolean;
-  activationThreshold: number;
-}
+const { sin, cos, PI } = Math;
+const focal = Math.tan((42 * PI) / 360);
+const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-/**
- * Hybrid Photorealistic + 3D Foreground Wind Engine:
- * Renders transparent real-time 3D botanical crimson roses, lush swaying leaves,
- * sunlit golden pollen, and multi-depth 3D swirling rose petals directly over the
- * bright sunlit photographic environments — eliminating low-poly background geometry
- * while delivering genuine 3D parallax, PBR lighting, and signature petal transitions.
- */
 export class Foreground3DWorld {
-  public readonly scene: THREE.Scene;
-  public readonly camera: THREE.PerspectiveCamera;
-  public readonly windUniforms: WindUniforms;
-
-  private readonly petalTextures: RosePetalTextureSet;
-  private readonly foregroundGroup: THREE.Group;
-  private readonly crispPetalMeshes: THREE.InstancedMesh[] = [];
-  private readonly bokehPetalMesh: THREE.InstancedMesh;
-  private readonly pollenMesh: THREE.InstancedMesh;
-  private readonly petalItems: Petal3DItem[] = [];
-  private readonly pollenPositions: THREE.Vector3[] = [];
-  private readonly disposables: Array<{ dispose: () => void }> = [];
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(42, 1, 0.035, 40);
+  private readonly path = new THREE.CatmullRomCurve3([
+    v3(0, 0, 6.2),
+    v3(0.05, 0.025, 5.87),
+    v3(0.12, 0.08, 5.24),
+    v3(-0.05, 0.13, 4.94),
+    v3(-0.12, 0.15, 4.78),
+  ]);
+  private readonly focus = v3(0, 0, 0);
+  private readonly landing = v3(0, 0, 6.2);
+  private readonly garden = new THREE.Group();
+  private readonly plants: THREE.InstancedMesh[] = [];
+  private readonly blades: THREE.InstancedMesh;
+  private readonly petals: THREE.InstancedMesh;
   private readonly dummy = new THREE.Object3D();
+  private readonly uniforms = windUniforms();
+  private readonly colourMap = new THREE.TextureLoader().load(
+    import.meta.env.BASE_URL + 'images/petal.webp'
+  );
+  private readonly petalMap = relief(false);
+  private readonly leafMap = relief(true);
+  private readonly samples: { a: number; b: number; c: number; d: number; phase: number }[];
+  private aspect = 1;
+  private particleBudget = 1;
+  private elapsed = 0;
+  private curtain = 0;
 
   constructor(private readonly profile: QualityProfile) {
-    this.scene = new THREE.Scene();
+    const random = seeded(974);
+    this.scene.add(new THREE.HemisphereLight(0xfff5eb, 0x89704e, 1.46));
+    const sun = new THREE.DirectionalLight(0xffebc5, 2.68);
+    sun.position.set(-4, 5, 1.8);
+    const edge = new THREE.DirectionalLight(0xffdcc4, 1.72);
+    edge.position.set(-2, 3, -4);
+    this.scene.add(sun, edge, this.garden);
 
-    this.camera = new THREE.PerspectiveCamera(
-      42,
-      window.innerWidth / window.innerHeight,
-      0.1,
-      60
-    );
-    this.camera.position.set(0, 1.35, 6.4);
-    this.camera.lookAt(0, 1.15, 0);
-
-    this.windUniforms = createSharedWindUniforms();
-
-    // Warm spring morning PBR lighting for foreground roses & 3D petals
-    const hemi = new THREE.HemisphereLight('#fffaf0', '#71865c', 1.55);
-    this.scene.add(hemi);
-
-    const sun = new THREE.DirectionalLight('#fff2d6', 2.45);
-    sun.position.set(4.5, 7.5, 5.0);
-    if (profile.shadows) {
-      sun.castShadow = true;
-      sun.shadow.mapSize.set(1024, 1024);
-      sun.shadow.bias = -0.0004;
-    }
-    this.scene.add(sun);
-
-    const rimLight = new THREE.DirectionalLight('#ffd8b8', 1.1);
-    rimLight.position.set(-5.0, 3.2, -3.5);
-    this.scene.add(rimLight);
-
-    this.petalTextures = buildRosePetalTextures();
-    this.disposables.push(
-      ...this.petalTextures.crispPetals,
-      this.petalTextures.bokehPetal,
-      this.petalTextures.pollenGlow
-    );
-
-    // 1. Foreground 3D Crimson Rose Clusters & Foliage framing lower corners
-    this.foregroundGroup = this.buildForegroundRoses();
-    this.scene.add(this.foregroundGroup);
-
-    // 2. Signature Multi-Depth 3D Rose Petal Transition Vortex + Pollen
-    const { crispMeshes, bokehMesh, pollenMesh, items, pollenPositions } =
-      this.buildPetalVortex();
-    this.crispPetalMeshes = crispMeshes;
-    this.bokehPetalMesh = bokehMesh;
-    this.pollenMesh = pollenMesh;
-    this.petalItems = items;
-    this.pollenPositions = pollenPositions;
-  }
-
-  private buildForegroundRoses(): THREE.Group {
-    const group = new THREE.Group();
-    const bloomGeo = createRoseBloomGeometry(false);
-    const budGeo = createRoseBloomGeometry(true);
-    const stemGeo = createRoseStemAndFoliageGeometry();
-    const grassGeo = createGrassTuftGeometry();
-
-    const roseMat = new THREE.MeshPhysicalMaterial({
-      map: this.petalTextures.crispPetals[0],
-      color: '#d43642',
-      roughness: 0.38,
-      metalness: 0.0,
-      sheen: 0.78,
-      sheenRoughness: 0.42,
-      sheenColor: new THREE.Color('#ffd9ca'),
-      transmission: 0.18,
-      thickness: 0.08,
-      side: THREE.DoubleSide,
-    });
-    applyBotanicalWindShader(roseMat, this.windUniforms, { swayScale: 0.16, flutterAmp: 0.014 });
-
-    const stemMat = new THREE.MeshStandardMaterial({
-      color: '#5a7247',
-      roughness: 0.68,
-      metalness: 0.0,
-      side: THREE.DoubleSide,
-    });
-    applyBotanicalWindShader(stemMat, this.windUniforms, { swayScale: 0.16, flutterAmp: 0.005 });
-
-    const grassMat = new THREE.MeshStandardMaterial({
-      color: '#71865c',
-      roughness: 0.74,
-      metalness: 0.0,
-      side: THREE.DoubleSide,
-    });
-    applyBotanicalWindShader(grassMat, this.windUniforms, { swayScale: 0.24, flutterAmp: 0.01 });
-
-    // Lower-left & lower-right framing clusters (kept compact so center viewport stays open)
-    const rosePlacements = [
-      // Left cluster
-      { x: -3.25, y: -0.35, z: 1.8, s: 1.18, rz: -0.14, ry: 0.4, bud: false },
-      { x: -2.75, y: -0.45, z: 1.4, s: 0.96, rz: -0.06, ry: 1.7, bud: false },
-      { x: -3.55, y: -0.3, z: 1.1, s: 1.05, rz: -0.22, ry: 2.9, bud: true },
-      // Right cluster
-      { x: 3.3, y: -0.38, z: 1.75, s: 1.2, rz: 0.15, ry: 3.6, bud: false },
-      { x: 2.8, y: -0.48, z: 1.35, s: 0.94, rz: 0.08, ry: 5.1, bud: false },
-      { x: 3.6, y: -0.32, z: 1.05, s: 1.02, rz: 0.2, ry: 0.9, bud: true },
-    ];
-
-    const blooms = rosePlacements.filter((r) => !r.bud);
-    const buds = rosePlacements.filter((r) => r.bud);
-
-    const bloomMesh = new THREE.InstancedMesh(bloomGeo, roseMat, blooms.length);
-    const budMesh = new THREE.InstancedMesh(budGeo, roseMat, buds.length);
-    const stemMesh = new THREE.InstancedMesh(stemGeo, stemMat, rosePlacements.length);
-
-    let bIdx = 0;
-    let budIdx = 0;
-    rosePlacements.forEach((p, idx) => {
-      this.dummy.position.set(p.x, p.y, p.z);
-      this.dummy.rotation.set(0.12, p.ry, p.rz);
-      this.dummy.scale.setScalar(p.s);
-      this.dummy.updateMatrix();
-      stemMesh.setMatrixAt(idx, this.dummy.matrix);
-      if (p.bud) {
-        budMesh.setMatrixAt(budIdx++, this.dummy.matrix);
-      } else {
-        bloomMesh.setMatrixAt(bIdx++, this.dummy.matrix);
-      }
-    });
-
-    // Soft foreground meadow grass along bottom border
-    const grassCount = this.profile.tier === 'low' ? 14 : 26;
-    const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
-    for (let g = 0; g < grassCount; g++) {
-      const side = g % 2 === 0 ? -1 : 1;
-      const gx = side * (2.15 + ((g * 0.37) % 1.8));
-      const gz = 0.8 + ((g * 0.29) % 1.5);
-      this.dummy.position.set(gx, -0.52, gz);
-      this.dummy.rotation.set(0.08, g * 1.1, side * 0.08);
-      this.dummy.scale.setScalar(0.95 + (g % 3) * 0.25);
-      this.dummy.updateMatrix();
-      grassMesh.setMatrixAt(g, this.dummy.matrix);
-    }
-
-    bloomMesh.instanceMatrix.needsUpdate = true;
-    budMesh.instanceMatrix.needsUpdate = true;
-    stemMesh.instanceMatrix.needsUpdate = true;
-    grassMesh.instanceMatrix.needsUpdate = true;
-
-    group.add(stemMesh, bloomMesh, budMesh, grassMesh);
-    this.disposables.push(bloomGeo, budGeo, stemGeo, grassGeo, roseMat, stemMat, grassMat);
-    return group;
-  }
-
-  private buildPetalVortex(): {
-    crispMeshes: THREE.InstancedMesh[];
-    bokehMesh: THREE.InstancedMesh;
-    pollenMesh: THREE.InstancedMesh;
-    items: Petal3DItem[];
-    pollenPositions: THREE.Vector3[];
-  } {
-    const petalGeo = createSinglePetalGeometry(0.18, 0.22, 0.038, 0.042, 3, 4);
-    const pollenGeo = new THREE.PlaneGeometry(0.075, 0.075);
-    this.disposables.push(petalGeo, pollenGeo);
-
-    const totalPetals = Math.min(220, Math.max(48, this.profile.petalCount));
-    const crispCount = Math.round(totalPetals * 0.78);
-    const bokehCount = totalPetals - crispCount;
-
-    const crispMeshes = this.petalTextures.crispPetals.map((tex) => {
-      const mat = new THREE.MeshPhysicalMaterial({
-        map: tex,
-        transparent: true,
-        alphaTest: 0.04,
-        roughness: 0.4,
-        sheen: 0.65,
-        sheenColor: new THREE.Color('#ffdecb'),
-        transmission: 0.22,
-        thickness: 0.04,
+    const surface = (map: THREE.Texture, roughness: number, bumpScale: number) =>
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness,
+        metalness: 0,
         side: THREE.DoubleSide,
-        depthWrite: false,
+        bumpMap: profile.compact ? null : map,
+        bumpScale,
       });
-      this.disposables.push(mat);
-      const mesh = new THREE.InstancedMesh(petalGeo, mat, crispCount);
-      mesh.frustumCulled = false;
-      this.scene.add(mesh);
-      return mesh;
-    });
-
-    const bokehMat = new THREE.MeshBasicMaterial({
-      map: this.petalTextures.bokehPetal,
-      transparent: true,
-      alphaTest: 0.02,
-      opacity: 0.84,
+    this.colourMap.colorSpace = THREE.SRGBColorSpace;
+    this.colourMap.anisotropy = 4;
+    const rose = () => {
+      const velvet = surface(this.petalMap, 0.76, 0.002);
+      velvet.map = this.colourMap;
+      // Scatter the light from behind through the thinner petal lips.
+      velvet.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <lights_fragment_end>',
+          `
+          #include <lights_fragment_end>
+          #if NUM_DIR_LIGHTS > 0
+          float lip = smoothstep(.45, 1., vMapUv.y);
+          for (int i=0; i<NUM_DIR_LIGHTS; ++i) {
+            float facing = max(0., dot(-normal, directionalLights[i].direction));
+            reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[i].color *
+              vec3(1.,.52,.31) * facing * (.065+.11*lip);
+          }
+          #endif
+        `
+        );
+      };
+      return velvet;
+    };
+    const silk = rose();
+    const foliage = surface(this.leafMap, 0.75, 0.002);
+    const grass = new THREE.MeshStandardMaterial({
       side: THREE.DoubleSide,
-      depthWrite: false,
+      vertexColors: true,
+      roughness: 0.89,
     });
-    this.disposables.push(bokehMat);
-    const bokehMesh = new THREE.InstancedMesh(petalGeo, bokehMat, bokehCount);
-    bokehMesh.frustumCulled = false;
-    this.scene.add(bokehMesh);
+    applyWind(silk, this.uniforms);
+    applyWind(foliage, this.uniforms);
+    applyWind(grass, this.uniforms, true);
 
-    const pollenCount = this.profile.tier === 'low' ? 18 : 42;
-    const pollenMat = new THREE.MeshBasicMaterial({
-      map: this.petalTextures.pollenGlow,
-      transparent: true,
-      opacity: 0.62,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    this.disposables.push(pollenMat);
-    const pollenMesh = new THREE.InstancedMesh(pollenGeo, pollenMat, pollenCount);
-    pollenMesh.frustumCulled = false;
-    this.scene.add(pollenMesh);
-
-    const pollenPositions = Array.from({ length: pollenCount }, () =>
-      new THREE.Vector3(
-        (Math.random() - 0.5) * 9.5,
-        -0.4 + Math.random() * 4.2,
-        (Math.random() - 0.5) * 5.0
-      )
-    );
-
-    const items: Petal3DItem[] = [];
-    for (let i = 0; i < totalPetals; i++) {
-      const isNearBokeh = i >= crispCount;
-      const isAmbient = i < Math.ceil(totalPetals * 0.16);
-      items.push({
-        pos: new THREE.Vector3(
-          (Math.random() - 0.5) * (isNearBokeh ? 6.5 : 11.5),
-          -0.8 + Math.random() * 4.8,
-          isNearBokeh ? 3.2 + Math.random() * 2.1 : -2.5 + Math.random() * 5.2
-        ),
-        vel: new THREE.Vector3(
-          (isNearBokeh ? 1.8 : 1.15) + Math.random() * 0.95,
-          -0.2 - Math.random() * 0.35,
-          (Math.random() - 0.5) * 0.55
-        ),
-        rx: Math.random() * Math.PI * 2,
-        ry: Math.random() * Math.PI * 2,
-        rz: Math.random() * Math.PI * 2,
-        vrx: (Math.random() - 0.5) * 2.6,
-        vry: (Math.random() - 0.5) * 2.8,
-        vrz: (Math.random() - 0.5) * 1.9,
-        scale: isNearBokeh ? 1.35 + Math.random() * 1.25 : 0.68 + Math.random() * 0.72,
-        phase: Math.random() * Math.PI * 2,
-        variant: i % crispMeshes.length,
-        isNearBokeh,
-        activationThreshold: isAmbient ? 0 : 0.08 + Math.random() * 0.78,
-      });
+    for (let kind = 0; kind < 3; kind++) {
+      const flowers = new THREE.InstancedMesh(bloomGeometry(kind, profile.compact), silk, 4);
+      const leaves = new THREE.InstancedMesh(foliageGeometry(kind), foliage, 4);
+      this.plants.push(flowers, leaves);
+      this.garden.add(flowers, leaves);
     }
-
-    return { crispMeshes, bokehMesh, pollenMesh, items, pollenPositions };
+    this.blades = new THREE.InstancedMesh(grassGeometry(), grass, profile.grasses);
+    this.garden.add(this.blades);
+    this.petals = new THREE.InstancedMesh(petalGeometry(), rose(), profile.petals);
+    this.petals.frustumCulled = false;
+    this.petals.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(this.petals);
+    this.samples = Array.from({ length: profile.petals }, (_, i) => {
+      this.petals.setColorAt(
+        i,
+        new THREE.Color(1, 0.74 + random() * 0.5, 0.62 + random() * 0.55).multiplyScalar(
+          0.68 + random() * 0.48
+        )
+      );
+      return { a: random(), b: random(), c: random(), d: random(), phase: random() * PI * 2 };
+    });
   }
 
-  public resize(width: number, height: number): void {
-    this.camera.aspect = width / height;
+  resize(width: number, height: number) {
+    this.aspect = width / height;
+    this.camera.aspect = this.aspect;
     this.camera.updateProjectionMatrix();
-    // Keep corner roses nicely framed on narrow mobile screens
-    const isNarrow = width < 768;
-    this.foregroundGroup.scale.setScalar(isNarrow ? 0.62 : 1.0);
-    this.foregroundGroup.position.y = isNarrow ? -0.25 : 0;
+    const narrow = this.aspect < 1;
+    const random = seeded(521);
+    const pose = this.dummy;
+    // Project the flower heads into the two banks of the meadow at rest.
+    // Positions remain fixed in world space as the lens travels forward.
+    for (let i = 0; i < 12; i++) {
+      const side = i % 2 ? 1 : -1;
+      const kind = Math.floor(i / 4);
+      const depth = 4.05 + random() * 1.64;
+      const x = 0.99 - (i % 4 > 1 ? 0.145 : 0) - kind * 0.046 + 0.064 * (random() - 0.5);
+      const y = 0.85 + random() * 0.18 + (narrow ? 0.035 : 0);
+      pose.position.set(side * x * depth * focal * this.aspect, -y * depth * focal, 6.2 - depth);
+      pose.rotation.set(random() * 0.46 - 0.17, -side * (random() * 0.59), (random() - 0.5) * 0.7);
+      pose.scale.setScalar((narrow ? 0.46 : 0.91) * (0.64 + 0.41 * random()));
+      pose.updateMatrix();
+      const idx = i % 4;
+      this.plants[kind * 2].setMatrixAt(idx, pose.matrix);
+      this.plants[kind * 2 + 1].setMatrixAt(idx, pose.matrix);
+      this.plants[kind * 2].setColorAt(
+        idx,
+        new THREE.Color(1, 0.6 + 0.35 * random(), 0.55 + 0.36 * random())
+      );
+    }
+    for (let i = 0; i < this.profile.grasses; i++) {
+      const d = 4.1 + random() * 1.65;
+      pose.position.set(
+        (i % 2 ? -1 : 1) * (0.68 + random() * 0.35) * d * focal * this.aspect,
+        -1.09 * d * focal,
+        6.2 - d
+      );
+      pose.rotation.set(0, random() * PI, (random() - 0.5) * 0.64);
+      pose.scale.setScalar((narrow ? 0.46 : 0.68) * (0.46 + random() * 0.51));
+      pose.updateMatrix();
+      this.blades.setMatrixAt(i, pose.matrix);
+    }
+    for (const mesh of [...this.plants, this.blades]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
   }
 
-  public update(elapsedSeconds: number, dt: number, wind: WindState): void {
-    this.windUniforms.uTime.value = elapsedSeconds;
-    this.windUniforms.uWindIntensity.value = wind.intensity;
-    this.windUniforms.uWindGust.value = wind.gust;
-    this.windUniforms.uWindDir.value = wind.direction;
-    this.windUniforms.uCurtain.value = wind.curtainDensity;
+  setBudget(value: number) {
+    this.particleBudget = value;
+  }
 
-    // Subtle organic foreground camera parallax with scroll velocity (never jarring)
-    const targetCamX = wind.reducedMotion ? 0 : wind.gust * 0.06;
-    const targetCamY = wind.reducedMotion ? 1.35 : 1.35 + Math.sin(elapsedSeconds * 0.45) * 0.03;
-    this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, 0.06);
-    this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetCamY, 0.06);
-
-    // Foreground rose clusters dip gently out of view during heavy scroll & re-anchor softly
-    const fgSway = wind.reducedMotion ? 0 : Math.sin(wind.scrollProgress * Math.PI * 4) * 0.08;
-    this.foregroundGroup.position.z = fgSway;
-
-    // Update 3D swirling rose petals across depth layers
-    const activeLevel = Math.min(1, wind.curtainDensity * 0.96 + wind.scrollBoost * 0.42);
-    const crispIndices = new Array(this.crispPetalMeshes.length).fill(0);
-    let bokehIdx = 0;
-
-    for (let i = 0; i < this.petalItems.length; i++) {
-      const p = this.petalItems[i];
-      const swirlBoost = 1 + wind.curtainDensity * 2.5 + wind.scrollBoost * 0.85;
-      const lift = wind.curtainDensity * Math.sin(elapsedSeconds * 2.1 + p.phase) * 1.45;
-
-      p.pos.x += (p.vel.x * wind.direction * wind.intensity * swirlBoost + wind.gust * 0.65) * dt;
-      p.pos.y += (p.vel.y + lift + Math.sin(elapsedSeconds * 1.8 + p.phase) * 0.32) * dt;
-      p.pos.z += p.vel.z * (0.4 + wind.curtainDensity * 1.35) * dt;
-
-      p.rx += p.vrx * (0.68 + wind.intensity * 0.65) * dt;
-      p.ry += p.vry * (0.68 + wind.intensity * 0.65) * dt;
-      p.rz += p.vrz * (0.68 + wind.intensity * 0.45) * dt;
-
-      const boundX = p.isNearBokeh ? 3.8 : 6.2;
-      if (p.pos.x > boundX) p.pos.x = -boundX;
-      if (p.pos.x < -boundX) p.pos.x = boundX;
-      if (p.pos.y < -0.9) p.pos.y = 3.8;
-      if (p.pos.y > 4.0) p.pos.y = -0.8;
-      if (p.pos.z > 5.4) p.pos.z = p.isNearBokeh ? 3.2 : -2.2;
-      if (p.pos.z < -2.6) p.pos.z = 2.6;
-
-      const fade =
-        p.activationThreshold === 0
-          ? 1
-          : Math.max(0, Math.min(1, (activeLevel - p.activationThreshold) * 3.4));
-      if (fade <= 0.02) continue;
-
-      this.dummy.position.copy(p.pos);
-      this.dummy.rotation.set(p.rx, p.ry, p.rz);
-      this.dummy.scale.setScalar(p.scale * fade * (1 + wind.curtainDensity * 0.25));
-      this.dummy.updateMatrix();
-
-      if (p.isNearBokeh) {
-        this.bokehPetalMesh.setMatrixAt(bokehIdx++, this.dummy.matrix);
+  update(dt: number, wind: WindState) {
+    const t = (this.elapsed += dt);
+    const u = this.uniforms;
+    u.breezeTime.value = t;
+    u.breezeForce.value = wind.intensity;
+    u.breezeSide.value = wind.direction;
+    const travel = wind.travel;
+    this.path.getPoint(travel, this.camera.position);
+    this.camera.position.z -= 0.34 * Math.sin(Math.PI * wind.scrollProgress);
+    // Settle back on the last meadow without rewinding during chapter changes.
+    this.camera.position.lerp(this.landing, smooth(0.89, 1, wind.scrollProgress));
+    this.camera.fov = 42 - 2.5 * smooth(0, 1, travel) - 1.3 * wind.curtainDensity;
+    this.camera.updateProjectionMatrix();
+    this.focus.set(0.06 * sin(travel * PI * 2), 0.11 * travel, -1.2 * travel);
+    this.camera.lookAt(this.focus);
+    this.garden.position.y = -(1 - wind.garden) * 1.25;
+    this.garden.visible = wind.garden > 0.005;
+    // Inertia only affects how quickly a gust subsides, never which
+    // landscape is revealed when the reader reverses the scroll.
+    const energy = smooth(0.01, 0.22, wind.scrollBoost);
+    this.curtain += (energy - this.curtain) * (1 - Math.exp(-dt * (energy > this.curtain ? 16 : 2.6)));
+    const amplitude =
+      wind.curtainDensity * (travel < 1 ? 0.3 + 0.7 * this.curtain : 0.64 * this.curtain);
+    const p = wind.sweep;
+    const pose = this.dummy;
+    const idle = this.aspect < 1 ? 5 : 10;
+    const amount = Math.floor(this.samples.length * this.particleBudget);
+    const scale = Math.min(1, Math.sqrt(this.aspect));
+    let count = 0;
+    for (let i = 0; i < amount; i++) {
+      const { a, b, c, d, phase } = this.samples[i];
+      const wave = sin(phase + t * 1.5);
+      let size: number;
+      let spin: number;
+      if (i < idle) {
+        // Ambient paths re-enter outside the frustum, never over the names.
+        const f = (a + t * (0.032 + b * 0.035)) % 1;
+        const depth = 2.1 + c * 3.4;
+        const nx = -0.94 + 1.96 * d + 0.14 * wave + 0.48 * f;
+        const ny = 1.3 - 2.6 * f + 0.09 * cos(t + phase);
+        const margin =
+          this.aspect < 1
+            ? Math.max(Math.abs(nx) - 0.75, -ny - 0.02)
+            : Math.max(nx + 0.13, -nx - 0.96, -ny - 0.5);
+        pose.position.set(
+          nx * depth * focal * this.aspect,
+          ny * depth * focal,
+          this.camera.position.z - depth
+        );
+        spin = phase + t * (0.9 + c);
+        size = scale * (0.33 + 0.41 * b) * smooth(0, 0.15, margin);
       } else {
-        const mesh = this.crispPetalMeshes[p.variant];
-        mesh.setMatrixAt(crispIndices[p.variant]++, this.dummy.matrix);
+        if (amplitude < 0.001) break;
+        // Project each petal onto the moving wind front. The nearest ones
+        // pass the lens at the junction between the two photographs.
+        const q = clamp((p - 0.5) * 1.65 + 0.5 + (a - 0.5) * 0.24, 0, 1);
+        const rise = sin(q * PI);
+        const near = i % 6 === 0;
+        const target = near ? 0.59 + c * 0.45 : 1.07 + 3.6 * c;
+        const depth = target + (1 - rise) * 2.3;
+        const ny = b * 2.46 - 1.23 + (q - 0.5) * 0.82 + 0.14 * sin(q * 7 + phase) + wave * 0.045;
+        const nx =
+          (p - 0.5) * 5.5 -
+          (ny * 0.3) / this.aspect +
+          (a - 0.5) * 1.52 +
+          sin(phase + q * 9) * 0.11 +
+          0.035 * wave;
+        pose.position.set(
+          nx * depth * focal * this.aspect,
+          ny * depth * focal,
+          this.camera.position.z - depth
+        );
+        spin = phase + q * (4 + 6 * d) + 0.3 * wave;
+        size = (0.47 + 0.81 * d) * scale * amplitude;
+        if (near) size *= 0.83;
       }
+      pose.rotation.set(0.9 * sin(spin) + 0.42 * wave, spin * (0.48 + a), spin + b * PI);
+      pose.scale.setScalar(size);
+      pose.updateMatrix();
+      this.petals.setMatrixAt(count++, pose.matrix);
     }
-
-    this.crispPetalMeshes.forEach((m, idx) => {
-      m.count = crispIndices[idx];
-      m.instanceMatrix.needsUpdate = true;
-    });
-    this.bokehPetalMesh.count = bokehIdx;
-    this.bokehPetalMesh.instanceMatrix.needsUpdate = true;
-
-    for (let i = 0; i < this.pollenPositions.length; i++) {
-      const po = this.pollenPositions[i];
-      po.x += (0.28 * wind.direction * wind.intensity + wind.gust * 0.18) * dt;
-      po.y += Math.sin(elapsedSeconds * 1.1 + i) * 0.12 * dt;
-      if (po.x > 5) po.x = -5;
-      if (po.x < -5) po.x = 5;
-      this.dummy.position.copy(po);
-      this.dummy.quaternion.copy(this.camera.quaternion);
-      this.dummy.scale.setScalar(0.75 + (i % 3) * 0.35);
-      this.dummy.updateMatrix();
-      this.pollenMesh.setMatrixAt(i, this.dummy.matrix);
-    }
-    this.pollenMesh.instanceMatrix.needsUpdate = true;
+    this.petals.count = count;
+    this.petals.instanceMatrix.needsUpdate = true;
   }
 
-  public dispose(): void {
-    this.disposables.forEach((d) => d.dispose());
+  dispose() {
+    const materials = new Set<THREE.Material>();
+    this.scene.traverse((node) => {
+      if (!(node instanceof THREE.InstancedMesh)) return;
+      node.geometry.dispose();
+      node.dispose();
+      materials.add(node.material as THREE.Material);
+    });
+    materials.forEach((m) => m.dispose());
+    this.colourMap.dispose();
+    this.petalMap.dispose();
+    this.leafMap.dispose();
+    this.scene.clear();
   }
 }

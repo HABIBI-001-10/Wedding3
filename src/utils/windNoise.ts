@@ -1,27 +1,28 @@
-/**
- * Organic multi-octave wind noise & directional physics helpers.
- * Avoids mechanical sine repetition by combining irrational frequency ratios.
- */
-
 export interface WindState {
-  /** Base horizontal direction (+1 left-to-right, -1 during reverse sweep) */
   direction: number;
-  /** Instantaneous normalized intensity [0.22 .. 2.3] */
   intensity: number;
-  /** Resting ambient breeze floor */
-  baseIntensity: number;
-  /** Smoothed scroll-velocity contribution */
   scrollBoost: number;
-  /** Continuous organic gust factor [-1 .. 1] */
   gust: number;
-  /** Current Lenis / scroll velocity */
-  scrollVelocity: number;
-  /** Normalized page scroll progress [0 .. 1] */
   scrollProgress: number;
-  /** 0..1 intensity of section-transition petal curtain swirl */
   curtainDensity: number;
-  /** Whether the user prefers reduced motion */
+  /** Progress within the nearest gust, scrubbed in both directions. */
+  sweep: number;
+  travel: number;
+  garden: number;
   reducedMotion: boolean;
+}
+
+export function smooth(a: number, b: number, x: number) {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+export function seeded(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
 }
 
 export function sampleWindNoise(timeSeconds: number, phaseOffset = 0): number {

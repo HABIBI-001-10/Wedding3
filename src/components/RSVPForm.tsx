@@ -43,6 +43,7 @@ export const RSVPForm: React.FC = () => {
 
   const [nameTouched, setNameTouched] = useState(false);
   const [nameError, setNameError] = useState('');
+  const [storageError, setStorageError] = useState('');
   const [entries, setEntries] = useState<StoredRsvpEntry[]>(() => readStoredEntries());
   const [justSubmitted, setJustSubmitted] = useState<StoredRsvpEntry | null>(null);
 
@@ -107,14 +108,18 @@ export const RSVPForm: React.FC = () => {
       savedAtISO: new Date().toISOString(),
     };
 
+    setStorageError('');
+    setJustSubmitted(null);
     const nextEntries = [entry, ...entries];
     try {
-      localStorage.setItem(
-        weddingConfig.rsvp.localStorageKey,
-        JSON.stringify(nextEntries)
-      );
+      localStorage.setItem(weddingConfig.rsvp.localStorageKey, JSON.stringify(nextEntries));
     } catch {
-      // Ignore storage quota errors gracefully
+      if (announcerRef.current)
+        announcerRef.current.textContent = 'Unable to save your RSVP in this browser.';
+      setStorageError(
+        'This browser could not save the response. Please enable local storage and try again.'
+      );
+      return;
     }
 
     setEntries(nextEntries);
@@ -134,8 +139,10 @@ export const RSVPForm: React.FC = () => {
     try {
       localStorage.removeItem(weddingConfig.rsvp.localStorageKey);
     } catch {
-      // Ignore
+      setStorageError('This browser could not clear the saved responses.');
+      return;
     }
+    setStorageError('');
     setEntries([]);
     setJustSubmitted(null);
     if (announcerRef.current) {
@@ -287,6 +294,11 @@ export const RSVPForm: React.FC = () => {
 
               <p className="rsvp-demo-notice">{weddingConfig.rsvp.demoNotice}</p>
 
+              {storageError && (
+                <p className="rsvp-error" role="alert">
+                  {storageError}
+                </p>
+              )}
               <div className="rsvp-actions">
                 <button type="submit" className="vow-button vow-button--parchment">
                   Submit RSVP
@@ -296,9 +308,7 @@ export const RSVPForm: React.FC = () => {
 
             {justSubmitted && (
               <div className="rsvp-confirmation" role="status">
-                <h3 className="rsvp-confirmation__title">
-                  {weddingConfig.rsvp.confirmationHeading}
-                </h3>
+                <h3 className="rsvp-confirmation__title">{weddingConfig.rsvp.confirmationHeading}</h3>
                 <p className="rsvp-confirmation__body">
                   {weddingConfig.rsvp.confirmationNote} Recorded for{' '}
                   <strong>{justSubmitted.guestName}</strong> (
@@ -315,14 +325,8 @@ export const RSVPForm: React.FC = () => {
             {entries.length > 0 && (
               <div className="rsvp-ledger">
                 <div className="rsvp-ledger__head">
-                  <h3 className="rsvp-ledger__title">
-                    Local Browser Ledger ({entries.length})
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={handleClearDemoLedger}
-                    className="rsvp-ledger__clear"
-                  >
+                  <h3 className="rsvp-ledger__title">Local Browser Ledger ({entries.length})</h3>
+                  <button type="button" onClick={handleClearDemoLedger} className="rsvp-ledger__clear">
                     Clear Demo Entries
                   </button>
                 </div>
@@ -335,9 +339,7 @@ export const RSVPForm: React.FC = () => {
                           ? `Attending (${item.guestCount})`
                           : 'Declining'}
                       </span>
-                      {item.message && (
-                        <em className="rsvp-ledger__note">“{item.message}”</em>
-                      )}
+                      {item.message && <em className="rsvp-ledger__note">“{item.message}”</em>}
                     </li>
                   ))}
                 </ul>

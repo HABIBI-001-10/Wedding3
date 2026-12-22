@@ -15,7 +15,6 @@ gsap.registerPlugin(ScrollTrigger);
  */
 export const FinalScene: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
-  const skyVeilRef = useRef<HTMLDivElement>(null);
   const { reducedMotion } = useWind();
 
   useEffect(() => {
@@ -23,23 +22,6 @@ export const FinalScene: React.FC = () => {
     if (!section || reducedMotion) return;
 
     const ctx = gsap.context(() => {
-      if (skyVeilRef.current) {
-        gsap.fromTo(
-          skyVeilRef.current,
-          { opacity: 0.72 },
-          {
-            opacity: 0.28,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: section,
-              start: 'top bottom',
-              end: 'center center',
-              scrub: 1.1,
-            },
-          }
-        );
-      }
-
       gsap.utils.toArray<HTMLElement>('.final-reveal').forEach((el) => {
         gsap.fromTo(
           el,
@@ -71,13 +53,11 @@ export const FinalScene: React.FC = () => {
           srcBase="final-poppies"
           alt="Bride in flowing antique ivory gown and groom in forest green cloak walking hand-in-hand through a sunlit meadow of crimson poppies toward a distant medieval castle beneath a bright blue sky"
           className="final-scene__img"
+          lazy
           width={1344}
           height={756}
         />
       </div>
-
-      <div ref={skyVeilRef} className="final-scene__sunwash" aria-hidden="true" />
-      <div className="final-scene__edge-blend" aria-hidden="true" />
 
       <div className="final-scene__content">
         <p id="final-forever-heading" className="final-scene__line final-reveal">
@@ -98,7 +78,7 @@ export const FinalScene: React.FC = () => {
         <p className="final-scene__closing final-reveal">{story.finalChapter.closingLine}</p>
 
         <p className="final-scene__colophon">
-          {weddingConfig.conceptName} · Bespoke Invitation
+          <a href="#main-story">Back to the beginning ↑</a>
         </p>
       </div>
     </footer>

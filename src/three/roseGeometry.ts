@@ -1,175 +1,144 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { seeded, smooth } from '../utils/windNoise';
 
-/**
- * Sculpts a single organically curved rose petal mesh with cupped cross-section,
- * reflexed outer lip, and clean UVs mapped to the veined petal texture.
- */
-export function createSinglePetalGeometry(
-  width = 0.22,
-  height = 0.26,
-  cupDepth = 0.048,
-  curlOut = 0.045,
-  segW = 4,
-  segH = 5
-): THREE.BufferGeometry {
-  const geo = new THREE.PlaneGeometry(width, height, segW, segH);
-  // Shift pivot to base of petal (claw)
-  geo.translate(0, height * 0.5, 0);
+const { sin, cos, PI, abs, pow } = Math;
+const vec = new THREE.Vector3();
+const colour = new THREE.Color();
 
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const v = y / height; // 0 at base, 1 at rim
-    const u = x / (width * 0.5); // -1 .. 1
-
-    // Taper base narrowly into natural teardrop petal silhouette
-    const widthProfile = Math.sin(Math.pow(v, 0.55) * Math.PI * 0.88) + 0.14 * (1 - v);
-    const nx = x * Math.min(1.15, widthProfile);
-
-    // Lateral cup + upward outward curl at rim
-    const cup = (1 - u * u) * cupDepth * Math.sin(v * Math.PI);
-    const reflex = Math.pow(Math.max(0, v - 0.55), 1.8) * curlOut * (1 + Math.abs(u) * 0.35);
-
-    pos.setX(i, nx);
-    pos.setZ(i, cup - reflex);
+// UV patches share a root at v=0. The lip curves independently across the
+// width, so a petal has a silhouette even without a texture or an alpha cutout.
+function patch(nx: number, ny: number, shape: (u: number, v: number) => void) {
+  const mesh = new THREE.PlaneGeometry(1, 1, nx, ny);
+  const { position, uv } = mesh.attributes;
+  const rgb = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
+  for (let k = 0; k < position.count; k++) {
+    shape(uv.getX(k) * 2 - 1, uv.getY(k));
+    position.setXYZ(k, vec.x, vec.y, vec.z);
+    rgb.setXYZ(k, colour.r, colour.g, colour.b);
   }
-
-  geo.computeVertexNormals();
-  return geo;
+  mesh.setAttribute('color', rgb);
+  mesh.computeVertexNormals();
+  return mesh;
 }
 
-/**
- * Builds a complete multi-whorl 3D crimson rose blossom using golden-angle (137.508 deg)
- * phyllotaxis spiral: tight inner bud core, cupped middle petals, and reflexed outer petals.
- */
-export function createRoseBloomGeometry(isBud = false): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const goldenAngle = 2.399963229728653; // ~137.5 deg in radians
-  const petalCount = isBud ? 7 : 15;
-
-  for (let i = 0; i < petalCount; i++) {
-    const t = i / (petalCount - 1); // 0 inner -> 1 outer
-    const width = isBud ? 0.11 + t * 0.05 : 0.10 + t * 0.16;
-    const height = isBud ? 0.19 + t * 0.04 : 0.18 + t * 0.11;
-    const cup = isBud ? 0.055 : 0.052 - t * 0.012;
-    const curl = isBud ? 0.008 : 0.012 + Math.pow(t, 1.5) * 0.085;
-
-    const petal = createSinglePetalGeometry(width, height, cup, curl, 3, 4);
-
-    // Tilt outward progressively from tight bud center to open outer whorl
-    const tilt = isBud ? 0.18 + t * 0.28 : 0.22 + Math.pow(t, 0.85) * 0.92;
-    petal.rotateX(tilt);
-    petal.translate(0, 0, isBud ? 0.02 + t * 0.032 : 0.016 + t * 0.068);
-    petal.rotateY(i * goldenAngle);
-    petal.translate(0, 0.68 - t * 0.022, 0);
-
-    parts.push(petal);
-  }
-
-  const merged = mergeGeometries(parts, false);
-  parts.forEach((p) => p.dispose());
-  merged.computeVertexNormals();
-  return merged;
+function join(parts: THREE.BufferGeometry[]) {
+  const geometry = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  return geometry;
 }
 
-/**
- * Builds the stem, green calyx sepals, thorns, and compound veined leaves for each rose.
- */
-export function createRoseStemAndFoliageGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-
-  // Slightly arched organic stem from ground (y=0) up to receptacle (y=0.68)
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0.018, 0.24, 0.012),
-    new THREE.Vector3(-0.014, 0.48, -0.01),
-    new THREE.Vector3(0, 0.68, 0),
-  ]);
-  const stem = new THREE.TubeGeometry(curve, 8, 0.015, 6, false);
-  parts.push(stem);
-
-  // Calyx receptacle cup
-  const calyx = new THREE.CylinderGeometry(0.042, 0.018, 0.055, 7);
-  calyx.translate(0, 0.67, 0);
-  parts.push(calyx);
-
-  // 5 green sepal tips beneath outer petals
-  for (let s = 0; s < 5; s++) {
-    const sepal = new THREE.ConeGeometry(0.018, 0.085, 4);
-    sepal.rotateX(1.15);
-    sepal.translate(0, 0.67, 0.042);
-    sepal.rotateY((s / 5) * Math.PI * 2);
-    parts.push(sepal);
-  }
-
-  // 3 compound leaf clusters along the stem
-  const leafHeights = [0.22, 0.38, 0.51];
-  const leafAngles = [0.4, 2.5, 4.7];
-  leafHeights.forEach((ly, idx) => {
-    const leafGeo = new THREE.PlaneGeometry(0.14, 0.22, 2, 3);
-    leafGeo.translate(0, 0.11, 0);
-    const lp = leafGeo.attributes.position;
-    for (let k = 0; k < lp.count; k++) {
-      const lx = lp.getX(k);
-      const y = lp.getY(k);
-      const v = y / 0.22;
-      const shape = Math.sin(v * Math.PI) * 1.15;
-      lp.setX(k, lx * shape);
-      lp.setZ(k, -Math.pow(v, 1.6) * 0.04);
-    }
-    leafGeo.computeVertexNormals();
-    leafGeo.rotateX(1.05);
-    leafGeo.rotateY(leafAngles[idx]);
-    leafGeo.translate(0, ly, 0);
-    parts.push(leafGeo);
+export function petalGeometry() {
+  return patch(22, 20, (u, v) => {
+    const width = 0.01 + 0.075 * sin(PI * pow(v, 0.93) * 0.83);
+    const edge = smooth(0.67, 1, v);
+    const y = (v - 0.5) * 0.17 + edge * (0.005 * sin(6 * u) - 0.032 * u * u - 0.008 * cos(5 * u));
+    const z = 0.034 * (u * u - 0.7) * sin(PI * v) + edge * (0.016 + 0.012 * u) + 0.008 * u * v;
+    vec.set(u * width, y, z);
+    colour.setRGB(0.69, 1.32, 1.1).multiplyScalar(0.8 + 0.23 * v + 0.07 * sin(8 * u + v) + 0.2 * edge);
   });
+}
 
-  // 3 subtle thorns along stem
-  [0.16, 0.31, 0.45].forEach((ty, idx) => {
-    const thorn = new THREE.ConeGeometry(0.008, 0.032, 4);
-    thorn.rotateX(1.3);
-    thorn.rotateY(idx * 2.1);
-    thorn.translate(0, ty, 0);
+export function bloomGeometry(variant: number, simple: boolean) {
+  const random = seeded(311 + variant * 23);
+  const openness = [0.98, 0.74, 0.36][variant];
+  const petals: THREE.BufferGeometry[] = [];
+  const count = [35, 29, 17][variant];
+  for (let i = 0; i < count; i++) {
+    const t = (i + 1) / count;
+    const angle = i * 2.399963 + random() * 0.21;
+    const rim = 0.003 + 0.177 * t * openness;
+    const spread = 1.88 - t * 0.9 + 0.28 * random();
+    const reach = 0.158 + random() * 0.039 - 0.094 * t * t * openness;
+    const bend = random() * 0.014;
+    const tilt = random() - 0.5;
+    const hue = new THREE.Color(0.57 + random() * 0.18, 1.45 + random() * 0.5, 1.32);
+    petals.push(
+      patch(simple ? 9 : 16, simple ? 7 : 12, (u, v) => {
+        const lip = smooth(0.7, 1, v);
+        const edge = 1 - 0.25 * u * u - 0.025 * cos(u * 6);
+        const wrap = angle + u * spread * (0.33 + 0.67 * sin(v * 2.08)) + 0.55 * (1 - v);
+        const roll = 0.035 * t * openness * lip * (1.0 + sin(4 * u + angle) * 0.35);
+        const radius =
+          rim * (0.16 + 0.84 * v + 0.18 * sin(PI * v) + u * 0.135) + roll + bend * sin(v * PI);
+        const ruffle =
+          lip * (0.004 * sin(7 * u + angle) + 0.002 * sin(14 * u + 5 * angle) + 0.016 * tilt * u);
+        const height = reach * v * edge + 0.02 * sin(v * PI) - roll * 0.36 + ruffle;
+        vec.set(sin(wrap) * radius, height, cos(wrap) * radius);
+        colour
+          .copy(hue)
+          .multiplyScalar((0.31 + 0.42 * v * v + 0.36 * lip + 0.12 * u) * (0.48 + 0.52 * t));
+      })
+    );
+  }
+  const bloom = join(petals);
+  // Present a three-quarter view of the whorls instead of the base of the bud.
+  bloom.rotateX(0.85 + openness * 0.36);
+  bloom.rotateY(variant === 1 ? 0.34 : -0.15);
+  return bloom;
+}
+
+export function foliageGeometry(variant: number) {
+  const parts: THREE.BufferGeometry[] = [];
+  const curve = (v: number) => 0.033 * sin(PI * v) * (variant === 1 ? -1 : 1);
+  parts.push(
+    patch(9, 16, (u, v) => {
+      const r = 0.008 + 0.004 * (1 - v) + 0.021 * smooth(0.92, 1, v);
+      vec.set(curve(v) + cos(u * PI) * r, (v - 1) * 0.83, sin(u * PI) * r);
+      colour.set('#66703a').multiplyScalar(0.84 + 0.14 * cos(u * PI * 3));
+    })
+  );
+  for (let i = 0; i < 10; i++) {
+    const sepal = i < 5;
+    const start = sepal ? 0.982 : 0.9 - (i - 5) * 0.12;
+    const size = sepal ? 0.095 : 0.215 + 0.033 * cos(i);
+    const leaf = patch(6, 20, (u, v) => {
+      const teeth = 1 + 0.048 * cos(20 * PI * v);
+      const blade = (0.009 + sin(PI * pow(v, 0.85))) * size * (sepal ? 0.16 : 0.31);
+      vec.set(
+        u * blade * teeth,
+        v * size,
+        size * (0.1 * abs(u) * sin(PI * v) - 0.26 * v * v + u * v * 0.11)
+      );
+      colour
+        .set(sepal ? '#55612a' : '#53642a')
+        .multiplyScalar(0.75 + 0.52 * v + (abs(u) < 0.03 ? 0.35 : 0));
+    });
+    leaf.rotateX(sepal ? 1.72 : 1.55 + 0.45 * sin(i));
+    leaf.rotateY(i * (sepal ? (2 * PI) / 5 : 2.4) + variant);
+    leaf.translate(curve(start), (start - 1) * 0.83, 0);
+    parts.push(leaf);
+  }
+  for (let i = 0; i < 3; i++) {
+    const h = 0.42 + i * 0.18;
+    const thorn = patch(6, 4, (u, v) => {
+      const r = 0.009 * (1 - v);
+      vec.set(cos(u * PI) * r, sin(u * PI) * r - 0.018 * v * v, 0.007 + 0.025 * v);
+      colour.set('#82422d');
+    });
+    thorn.rotateY(i * 2.4);
+    thorn.translate(curve(h), (h - 1) * 0.83, 0);
     parts.push(thorn);
-  });
-
-  const merged = mergeGeometries(parts, false);
-  parts.forEach((p) => p.dispose());
-  merged.computeVertexNormals();
-  return merged;
+  }
+  return join(parts);
 }
 
-/**
- * Builds an instanced tapered curved grass blade cluster (3 blades per tuft) for meadow richness.
- */
-export function createGrassTuftGeometry(): THREE.BufferGeometry {
-  const blades: THREE.BufferGeometry[] = [];
-  const offsets = [
-    { x: 0, z: 0, ry: 0.2, h: 0.56, bend: 0.09 },
-    { x: 0.05, z: -0.04, ry: 2.3, h: 0.44, bend: 0.07 },
-    { x: -0.04, z: 0.04, ry: 4.1, h: 0.49, bend: 0.08 },
-  ];
-
-  for (const b of offsets) {
-    const geo = new THREE.PlaneGeometry(0.045, b.h, 1, 4);
-    geo.translate(0, b.h * 0.5, 0);
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i);
-      const t = y / b.h;
-      pos.setX(i, pos.getX(i) * (1 - t * 0.88));
-      pos.setZ(i, Math.pow(t, 1.8) * b.bend);
-    }
-    geo.rotateY(b.ry);
-    geo.translate(b.x, 0, b.z);
-    geo.computeVertexNormals();
-    blades.push(geo);
-  }
-
-  const merged = mergeGeometries(blades, false);
-  blades.forEach((g) => g.dispose());
-  merged.computeVertexNormals();
-  return merged;
+export function grassGeometry() {
+  const random = seeded(148);
+  return join(
+    Array.from({ length: 12 }, () => {
+      const x = (random() - 0.5) * 0.33,
+        z = random() * 0.17;
+      const height = 0.21 + random() * 0.48,
+        bend = (random() - 0.5) * 0.4;
+      return patch(2, 8, (u, v) => {
+        vec.set(
+          x + bend * v * v + u * 0.009 * (1 - v * 0.98),
+          v * height,
+          z + 0.085 * sin(v * PI) + 0.004 * abs(u)
+        );
+        colour.set('#878039').multiplyScalar(0.32 + 1.44 * v + 0.16 * u);
+      });
+    })
+  );
 }

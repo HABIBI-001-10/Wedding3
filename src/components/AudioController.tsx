@@ -4,17 +4,13 @@ import { weddingConfig } from '../config/weddingConfig';
 import { useWind } from '../context/WindContext';
 import './AudioController.css';
 
-interface AudioControllerProps {
-  externalEnableSignal?: number;
-}
-
 /**
  * Procedural Medieval Chamber & Wind Soundtrack (Web Audio API).
  * Starts completely silent; awakens only on explicit visitor action.
  * Synthesizes gentle lute/harp arpeggios, warm string drone, delicate piano overtones,
  * and a soft wind-reactive breeze filtered through pink noise.
  */
-export const AudioController: React.FC<AudioControllerProps> = ({ externalEnableSignal = 0 }) => {
+export const AudioController: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState(false);
   const { windRef } = useWind();
 
@@ -56,12 +52,21 @@ export const AudioController: React.FC<AudioControllerProps> = ({ externalEnable
   const startEngine = useCallback(async () => {
     if (ctxRef.current) return;
 
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
 
     const ctx = new AudioCtx();
+    ctxRef.current = ctx;
     if (ctx.state === 'suspended') {
-      await ctx.resume();
+      try {
+        await ctx.resume();
+      } catch {
+        stopEngine();
+        return;
+      }
+      if (ctxRef.current !== ctx) return;
     }
 
     const master = ctx.createGain();
@@ -90,15 +95,21 @@ export const AudioController: React.FC<AudioControllerProps> = ({ externalEnable
     const bufferSize = ctx.sampleRate * 4;
     const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const output = noiseBuffer.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    let b0 = 0,
+      b1 = 0,
+      b2 = 0,
+      b3 = 0,
+      b4 = 0,
+      b5 = 0,
+      b6 = 0;
     for (let i = 0; i < bufferSize; i++) {
       const white = Math.random() * 2 - 1;
       b0 = 0.99886 * b0 + white * 0.0555179;
       b1 = 0.99332 * b1 + white * 0.0750759;
-      b2 = 0.96900 * b2 + white * 0.1538520;
-      b3 = 0.86650 * b3 + white * 0.3104856;
-      b4 = 0.55000 * b4 + white * 0.5329522;
-      b5 = -0.7616 * b5 - white * 0.0168980;
+      b2 = 0.969 * b2 + white * 0.153852;
+      b3 = 0.8665 * b3 + white * 0.3104856;
+      b4 = 0.55 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.016898;
       output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
       b6 = white * 0.115926;
     }
@@ -140,10 +151,8 @@ export const AudioController: React.FC<AudioControllerProps> = ({ externalEnable
     // 3. Delicate lute/harp & soft piano arpeggio in D Dorian (evoking the reference audio)
     // Progression: Dm -> C -> BbMaj7 -> A7sus4
     const pattern = [
-      146.83, 220.0, 261.63, 349.23, 329.63, 220.0,
-      130.81, 196.0, 261.63, 329.63, 293.66, 196.0,
-      116.54, 174.61, 220.0, 293.66, 261.63, 174.61,
-      110.0, 164.81, 220.0, 293.66, 261.63, 220.0,
+      146.83, 220.0, 261.63, 349.23, 329.63, 220.0, 130.81, 196.0, 261.63, 329.63, 293.66, 196.0, 116.54,
+      174.61, 220.0, 293.66, 261.63, 174.61, 110.0, 164.81, 220.0, 293.66, 261.63, 220.0,
     ];
 
     const pluckNote = (freq: number, isAccent: boolean) => {
@@ -163,7 +172,7 @@ export const AudioController: React.FC<AudioControllerProps> = ({ externalEnable
       noteFilter.frequency.exponentialRampToValueAtTime(420, now + 2.4);
 
       const noteGain = ctx.createGain();
-      const peak = isAccent ? 0.14 : 0.085;
+      const peak = isAccent ? 0.1 : 0.062;
       noteGain.gain.setValueAtTime(0.0001, now);
       noteGain.gain.linearRampToValueAtTime(peak, now + 0.028);
       noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
@@ -197,26 +206,19 @@ export const AudioController: React.FC<AudioControllerProps> = ({ externalEnable
       if (!ctxRef.current || !windFilterRef.current || !windGainRef.current) return;
       const intensity = windRef.current.intensity;
       const targetFreq = 260 + intensity * 290;
-      const targetGain = 0.1 + intensity * 0.11;
+      const targetGain = 0.06 + intensity * 0.085;
       const t = ctxRef.current.currentTime;
       windFilterRef.current.frequency.setTargetAtTime(targetFreq, t, 0.2);
       windGainRef.current.gain.setTargetAtTime(targetGain, t, 0.2);
       windRafRef.current = requestAnimationFrame(updateWindSound);
     };
 
-    ctxRef.current = ctx;
     masterGainRef.current = master;
     windFilterRef.current = windFilter;
     windGainRef.current = windGain;
     setIsPlaying(true);
     windRafRef.current = requestAnimationFrame(updateWindSound);
-  }, [windRef]);
-
-  useEffect(() => {
-    if (externalEnableSignal > 0 && !isPlaying) {
-      startEngine();
-    }
-  }, [externalEnableSignal, isPlaying, startEngine]);
+  }, [windRef, stopEngine]);
 
   useEffect(() => {
     return () => {
@@ -225,7 +227,7 @@ export const AudioController: React.FC<AudioControllerProps> = ({ externalEnable
   }, [stopEngine]);
 
   const toggleAudio = () => {
-    if (isPlaying) {
+    if (ctxRef.current) {
       stopEngine();
     } else {
       startEngine();
@@ -239,12 +241,13 @@ export const AudioController: React.FC<AudioControllerProps> = ({ externalEnable
         className="audio-toggle"
         onClick={toggleAudio}
         aria-pressed={isPlaying}
+        title={isPlaying ? 'Mute music' : 'Play music'}
         aria-label={isPlaying ? weddingConfig.audio.labelMute : weddingConfig.audio.labelPlay}
       >
         <span className={`audio-indicator ${isPlaying ? 'is-active' : ''}`} aria-hidden="true">
-          {isPlaying ? <Volume2 size={16} strokeWidth={1.5} /> : <VolumeX size={16} strokeWidth={1.5} />}
+          {isPlaying ? <Volume2 size={19} strokeWidth={1.5} /> : <VolumeX size={19} strokeWidth={1.5} />}
         </span>
-        <span className="audio-label">
+        <span className="visually-hidden">
           {isPlaying ? weddingConfig.audio.labelMute : weddingConfig.audio.labelPlay}
         </span>
       </button>

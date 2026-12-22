@@ -16,8 +16,6 @@ gsap.registerPlugin(ScrollTrigger);
  */
 export const CoupleStory: React.FC = () => {
   const rootRef = useRef<HTMLDivElement>(null);
-  const pathLeftRef = useRef<SVGPathElement>(null);
-  const pathRightRef = useRef<SVGPathElement>(null);
   const archFrameRef = useRef<HTMLDivElement>(null);
   const invitationRef = useRef<HTMLDivElement>(null);
   const { reducedMotion } = useWind();
@@ -44,22 +42,6 @@ export const CoupleStory: React.FC = () => {
             },
           }
         );
-      });
-
-      [pathLeftRef.current, pathRightRef.current].forEach((p) => {
-        if (!p) return;
-        const length = p.getTotalLength();
-        gsap.set(p, { strokeDasharray: length, strokeDashoffset: length });
-        gsap.to(p, {
-          strokeDashoffset: 0,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.chapter-two',
-            start: 'top 72%',
-            end: 'bottom 65%',
-            scrub: 1,
-          },
-        });
       });
 
       if (archFrameRef.current && invitationRef.current) {
@@ -104,32 +86,18 @@ export const CoupleStory: React.FC = () => {
 
   return (
     <div ref={rootRef} className="couple-story">
-      {/* CHAPTER I — THE BEGINNING (Airy Pearl Ivory Editorial + Sunlit Countryside Band) */}
-      <section id="chapter-one" className="chapter-one" aria-labelledby="chapter-one-title">
-        <ParallaxLandscape
-          srcBase="chapter1-countryside"
-          alt="Bright sunlit medieval European countryside with lush green hills, swaying wild grass, and morning sunlight"
-          tint="golden"
-          className="chapter-one__vista"
-        >
-          <header className="chapter-one__header story-reveal">
-            <p className="chapter-eyebrow">{chapterOne.eyebrow}</p>
-            <h2 id="chapter-one-title" className="chapter-heading">
-              {chapterOne.title}
-            </h2>
-            <blockquote className="chapter-one__quote">“{chapterOne.quote}”</blockquote>
-          </header>
-        </ParallaxLandscape>
-
-        {/* Intimate Pearl Ivory Portrait Composition with Generous Breathing Room */}
+      <section className="chapter-one" aria-label="The couple">
+        <p className="story-dedication">{weddingConfig.story.introLines.join(' ')}</p>
         <div className="chapter-one__editorial">
           <div className="editorial-portraits">
             <article className="editorial-portrait editorial-portrait--bride story-reveal">
               <figure className="editorial-portrait__frame">
                 <ResponsivePicture
                   srcBase="portrait-bride"
-                  alt={`${couple.brideFullName} — demonstration editorial portrait in luminous antique ivory gown`}
+                  alt={`${couple.brideFullName} in luminous antique ivory gown`}
                   className="editorial-portrait__img"
+                  lazy
+                  sizes="(max-width: 860px) 90vw, 38vw"
                   width={864}
                   height={1152}
                 />
@@ -145,8 +113,10 @@ export const CoupleStory: React.FC = () => {
               <figure className="editorial-portrait__frame">
                 <ResponsivePicture
                   srcBase="portrait-groom"
-                  alt={`${couple.groomFullName} — demonstration editorial portrait in forest green tunic and champagne gold mantle in sunlit meadow`}
+                  alt={`${couple.groomFullName} in forest green tunic and champagne gold mantle in sunlit meadow`}
                   className="editorial-portrait__img"
+                  lazy
+                  sizes="(max-width: 860px) 90vw, 38vw"
                   width={864}
                   height={1152}
                 />
@@ -158,10 +128,6 @@ export const CoupleStory: React.FC = () => {
               </div>
             </article>
           </div>
-
-          {couple.isDemoData && (
-            <p className="editorial-demo-note story-reveal">{chapterOne.demoCaption}</p>
-          )}
         </div>
       </section>
 
@@ -181,38 +147,15 @@ export const CoupleStory: React.FC = () => {
               </h2>
             </header>
 
-            <div className="converging-stage">
-              <svg
-                className="converging-paths-svg"
-                viewBox="0 0 600 460"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  ref={pathLeftRef}
-                  d="M80,35 C135,160 220,235 300,335 C300,385 300,425 300,455"
-                  stroke="rgba(197, 160, 89, 0.85)"
-                  strokeWidth="1.4"
-                />
-                <path
-                  ref={pathRightRef}
-                  d="M520,35 C465,160 380,235 300,335 C300,385 300,425 300,455"
-                  stroke="rgba(165, 42, 58, 0.65)"
-                  strokeWidth="1.4"
-                />
-                <circle cx="300" cy="335" r="5" fill="#A52A3A" />
-              </svg>
-
-              <div className="chapter-two__verses">
-                {chapterTwo.paragraphs.map((line, index) => (
-                  <p
-                    key={line}
-                    className={`chapter-two__verse story-reveal chapter-two__verse--${index + 1}`}
-                  >
-                    {line}
-                  </p>
-                ))}
-              </div>
+            <div className="chapter-two__verses">
+              {chapterTwo.paragraphs.map((line, index) => (
+                <p
+                  key={line}
+                  className={`chapter-two__verse story-reveal chapter-two__verse--${index + 1}`}
+                >
+                  {line}
+                </p>
+              ))}
             </div>
           </div>
         </ParallaxLandscape>
@@ -245,11 +188,6 @@ export const CoupleStory: React.FC = () => {
           />
         </div>
 
-        {/* Flowing Ivory Curtains Responding to Wind */}
-        <div className="courtyard-curtain courtyard-curtain--left" aria-hidden="true" />
-        <div className="courtyard-curtain courtyard-curtain--right" aria-hidden="true" />
-        <div className="courtyard-sunbeams" aria-hidden="true" />
-
         <div ref={invitationRef} className="chapter-three__invitation parchment-folio">
           <p className="chapter-eyebrow">{chapterThree.eyebrow}</p>
           <h2 id="chapter-three-title" className="chapter-heading chapter-three__title">
@@ -271,6 +209,9 @@ export const CoupleStory: React.FC = () => {
           </p>
 
           <p className="chapter-three__sub">{chapterThree.invitationBody}</p>
+          <a className="chapter-three__link" href="#chapter-four">
+            View wedding details ↓
+          </a>
         </div>
       </section>
     </div>

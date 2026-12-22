@@ -1,127 +1,126 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useWind } from '../context/WindContext';
-import { detectQualityProfile } from '../three/qualityTier';
+import { qualityProfile } from '../three/qualityTier';
 import { Foreground3DWorld } from '../three/Foreground3DWorld';
 
-interface WorldCanvas3DProps {
-  onFallbackNeeded: () => void;
-}
-
-/**
- * Transparent Three.js 3D Foreground & Rose-Petal Wind Transition Canvas.
- * Composites genuine 3D crimson roses, swaying foliage, sunlit pollen, and
- * multi-depth 3D swirling rose petals seamlessly over our bright photorealistic scenes.
- */
-export const WorldCanvas3D: React.FC<WorldCanvas3DProps> = ({ onFallbackNeeded }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { windRef, reducedMotion } = useWind();
-
+export function WorldCanvas3D() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const { windRef } = useWind();
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const profile = detectQualityProfile(reducedMotion);
-    let renderer: THREE.WebGLRenderer | null = null;
-
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: profile.tier !== 'low',
-        powerPreference: 'high-performance',
-        alpha: true,
-      });
-    } catch {
-      onFallbackNeeded();
-      return;
-    }
-
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    renderer.setClearColor(0x000000, 0);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.dprCap));
-    renderer.setSize(width, height);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-    if (profile.shadows) {
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    }
-
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    renderer.domElement.style.pointerEvents = 'none';
-    container.appendChild(renderer.domElement);
-
-    let world: Foreground3DWorld | null = null;
-    try {
-      world = new Foreground3DWorld(profile);
-      world.resize(width, height);
-    } catch {
-      renderer.dispose();
-      if (renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
-      onFallbackNeeded();
-      return;
-    }
-
-    const onResize = () => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const profile = qualityProfile();
+    const context = canvas.getContext('webgl2', {
+      alpha: true,
+      antialias: !profile.compact,
+      premultipliedAlpha: true,
+      powerPreference: 'low-power',
+    });
+    if (!context) return;
+    let renderer: THREE.WebGLRenderer | undefined;
+    let world: Foreground3DWorld | undefined;
+    let frame = 0,
+      last = 0,
+      samples = 0,
+      total = 0,
+      level = 0,
+      fast = 0;
+    const ratios = [1, 0.8, 0.62];
+    function resize() {
       if (!renderer || !world) return;
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.dprCap));
-      renderer.setSize(w, h);
+      const w = canvas!.clientWidth,
+        h = canvas!.clientHeight;
+      if (!w || !h) return;
+      const pixelCap = Math.sqrt(3200000 / (w * h));
+      renderer.setPixelRatio(Math.min(devicePixelRatio, profile.dprCap, pixelCap) * ratios[level]);
+      renderer.setSize(w, h, false);
       world.resize(w, h);
-    };
-    window.addEventListener('resize', onResize, { passive: true });
-
-    let disposed = false;
-    let rafId = 0;
-    const startTime = performance.now();
-    let lastTime = startTime;
-
-    const tick = (now: number) => {
-      if (disposed || !renderer || !world) return;
-      const dt = Math.min((now - lastTime) * 0.001, 0.05);
-      lastTime = now;
-
-      if (!document.hidden) {
-        const elapsed = (now - startTime) * 0.001;
-        world.update(elapsed, dt, windRef.current);
-        renderer.render(world.scene, world.camera);
+      world.setBudget(ratios[level]);
+    }
+    function stop() {
+      cancelAnimationFrame(frame);
+      canvas!.style.visibility = 'hidden';
+    }
+    function draw(now: number) {
+      if (!renderer || !world) return;
+      const wind = windRef.current;
+      if (level === 2 && now - last < 31 && wind.scrollBoost < 0.08) {
+        frame = requestAnimationFrame(draw);
+        return;
       }
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-
+      const ms = now - last;
+      const dt = Math.min(ms * 0.001, 0.08);
+      last = now;
+      if (ms > 0 && (level !== 2 || wind.scrollBoost >= 0.08)) {
+        total += Math.min(ms, 100);
+        if (++samples >= 50) {
+          const mean = total / samples;
+          fast = mean < 17.8 ? fast + 1 : 0;
+          const next = mean > 23 ? Math.min(2, level + 1) : fast >= 4 ? Math.max(0, level - 1) : level;
+          if (level !== next) {
+            level = next;
+            resize();
+            fast = 0;
+          }
+          total = samples = 0;
+        }
+      }
+      world.update(dt, windRef.current);
+      renderer.render(world.scene, world.camera);
+      frame = requestAnimationFrame(draw);
+    }
+    function resume() {
+      cancelAnimationFrame(frame);
+      if (document.hidden || context!.isContextLost()) return;
+      canvas!.style.visibility = '';
+      last = performance.now();
+      frame = requestAnimationFrame(draw);
+    }
+    const observer = new ResizeObserver(resize);
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true });
+      renderer.setClearColor(0x000000, 0);
+      renderer.toneMapping = THREE.AgXToneMapping;
+      renderer.toneMappingExposure = 0.92;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      world = new Foreground3DWorld(profile);
+      resize();
+      world.update(0, windRef.current);
+      renderer.compile(world.scene, world.camera);
+      observer.observe(canvas);
+      document.addEventListener('visibilitychange', resume);
+      canvas.addEventListener('webglcontextlost', stop);
+      canvas.addEventListener('webglcontextrestored', resume);
+      resume();
+    } catch (error) {
+      stop();
+      console.warn('Using the still invitation.', error);
+    }
     return () => {
-      disposed = true;
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', onResize);
+      stop();
+      observer.disconnect();
+      canvas.removeEventListener('webglcontextlost', stop);
+      canvas.removeEventListener('webglcontextrestored', resume);
+      document.removeEventListener('visibilitychange', resume);
       world?.dispose();
       renderer?.dispose();
-      if (renderer?.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
     };
-  }, [windRef, reducedMotion, onFallbackNeeded]);
-
+  }, [windRef]);
   return (
-    <div
-      ref={containerRef}
+    <canvas
+      ref={ref}
       className="world-canvas-3d"
       aria-hidden="true"
       style={{
         position: 'fixed',
         inset: 0,
+        width: '100%',
+        height: '100%',
         zIndex: 62,
         pointerEvents: 'none',
-        overflow: 'hidden',
+        filter: 'blur(.75px)',
       }}
     />
   );
-};
+}

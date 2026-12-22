@@ -5,8 +5,16 @@ import { WeddingCountdown } from './WeddingCountdown';
 import './WeddingDetails.css';
 
 function buildIcsContent(): string {
-  const { dateISO, ceremonyTime24, durationHours, timezone, calendarTitle, calendarDescription, venueName, venueAddress } =
-    weddingConfig.event;
+  const {
+    dateISO,
+    ceremonyTime24,
+    durationHours,
+    timezone,
+    calendarTitle,
+    calendarDescription,
+    venueName,
+    venueAddress,
+  } = weddingConfig.event;
 
   const cleanDate = dateISO.replace(/-/g, '');
   const cleanTime = ceremonyTime24.replace(/:/g, '');
@@ -57,8 +65,6 @@ export const WeddingDetails: React.FC = () => {
 
   return (
     <section id="chapter-four" className="chapter-four" aria-labelledby="chapter-four-title">
-      <div className="chapter-four__stone-backdrop" aria-hidden="true" />
-
       <div className="chapter-four__container">
         <article className="parchment-folio wedding-folio">
           <header className="wedding-folio__header">

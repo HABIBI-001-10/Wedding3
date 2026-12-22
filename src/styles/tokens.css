@@ -1,22 +1,22 @@
 :root {
   /* Refined Luxury Palette — 60% Pearl/Warm Ivory, 30% Botanical/Sandstone, 10% Crimson/Gold */
-  --color-pearl: #fcfaf7;
+  --color-pearl: #fffbf4;
   --color-ivory: #fff5e5;
   --color-gold: #c5a059;
-  --color-antique-gold: #9a7b38;
-  --color-crimson: #a52a3a;
-  --color-burgundy: #792330;
+  --color-antique-gold: #805a29;
+  --color-crimson: #8d2434;
+  --color-burgundy: #7e1d2b;
   --color-botanical: #71865c;
   --color-sandstone: #d9c6a5;
-  --color-charcoal: #362d2d;
+  --color-charcoal: #38221d;
 
   /* Semantic Tokens */
-  --surface-day: #fcfaf7;
+  --surface-day: #fffbf4;
   --surface-warm: #fff5e5;
   --surface-sand: #f4ece0;
-  --ink-dark: #362d2d;
+  --ink-dark: #38221d;
   --ink-muted: #6b5e57;
-  --ink-light: #fcfaf7;
+  --ink-light: #fffbf4;
 
   /* Typography — Max 3 Primary Typefaces + Script Accent */
   --font-display: 'Cormorant Garamond', Georgia, serif;
