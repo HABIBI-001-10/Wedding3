@@ -1,0 +1,65 @@
+.wedding-countdown {
+  margin-top: 2.75rem;
+  padding-top: 2.25rem;
+  border-top: 1px solid rgba(197, 160, 89, 0.32);
+  text-align: center;
+}
+
+.wedding-countdown__label {
+  margin: 0 0 1.5rem;
+  font-family: var(--font-ceremonial);
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--color-antique-gold);
+}
+
+.wedding-countdown__grid {
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.75rem, 2.5vw, 2rem);
+  max-width: 34rem;
+}
+
+.wedding-countdown__unit {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.65rem 0.25rem;
+  border-bottom: 1px solid rgba(197, 160, 89, 0.28);
+}
+
+.wedding-countdown__value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(2rem, 1.4rem + 2vw, 3.1rem);
+  line-height: 1;
+  color: var(--color-charcoal);
+  font-variant-numeric: tabular-nums;
+}
+
+.wedding-countdown__term {
+  font-family: var(--font-ceremonial);
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.wedding-countdown__tz {
+  margin: 1.25rem 0 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 480px) {
+  .wedding-countdown__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

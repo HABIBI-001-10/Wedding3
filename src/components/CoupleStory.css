@@ -1,0 +1,404 @@
+.couple-story {
+  position: relative;
+}
+
+/* CHAPTER I — Sunlit Vista + Airy Pearl Ivory Portraits */
+.chapter-one__vista {
+  min-height: 58svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(4.5rem, 10vh, 7.5rem) var(--gutter);
+}
+
+.chapter-one__header {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 3.5vw, 2.5rem) clamp(1.5rem, 4vw, 3rem);
+  text-align: center;
+  background: rgba(252, 250, 247, 0.86);
+  border-top: var(--border-gold);
+  border-bottom: var(--border-gold);
+  backdrop-filter: blur(5px);
+}
+
+.chapter-one__quote {
+  margin: 1.15rem 0 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1.3rem, 1.05rem + 0.9vw, 1.85rem);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.chapter-one__editorial {
+  background: var(--surface-day);
+  padding: clamp(4.5rem, 10vh, 7.5rem) var(--gutter);
+}
+
+.editorial-portraits {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(3rem, 6vw, 6.5rem);
+  align-items: start;
+}
+
+.editorial-portrait--groom {
+  margin-top: clamp(2.5rem, 7vh, 6rem);
+}
+
+.editorial-portrait__frame {
+  margin: 0 0 1.75rem;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  background: var(--surface-warm);
+  box-shadow: var(--shadow-plate);
+}
+
+.editorial-portrait__frame::after {
+  content: '';
+  position: absolute;
+  inset: 0.75rem;
+  border: 1px solid rgba(252, 250, 247, 0.72);
+  pointer-events: none;
+}
+
+.editorial-portrait__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  transition: transform 1.6s var(--ease-cinema);
+}
+
+.editorial-portrait:hover .editorial-portrait__img {
+  transform: scale(1.03);
+}
+
+.editorial-portrait__copy {
+  max-width: 28rem;
+  padding-left: 1.35rem;
+  border-left: 1px solid var(--color-gold);
+}
+
+.editorial-portrait__role {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-ceremonial);
+  font-size: 0.72rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--color-crimson);
+}
+
+.editorial-portrait__name {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--text-xl);
+  letter-spacing: 0.02em;
+  color: var(--color-charcoal);
+}
+
+.editorial-portrait__note {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 300;
+  font-size: var(--text-base);
+  color: var(--ink-muted);
+  line-height: 1.75;
+}
+
+.editorial-demo-note {
+  margin: 4rem auto 0;
+  max-width: 34rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.98rem;
+  color: var(--ink-muted);
+}
+
+/* CHAPTER II — Sunlit Garden & Open Environmental Timeline */
+.chapter-two__landscape {
+  min-height: 92svh;
+}
+
+.chapter-two__inner {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: clamp(5rem, 11vh, 8.5rem) var(--gutter);
+}
+
+.chapter-two__header {
+  max-width: 38rem;
+  margin: 0 auto clamp(2.5rem, 6vh, 4rem);
+  padding: 1.5rem 2rem;
+  text-align: center;
+  background: rgba(252, 250, 247, 0.88);
+  border-top: var(--border-gold);
+  border-bottom: var(--border-gold);
+  backdrop-filter: blur(5px);
+}
+
+.converging-stage {
+  position: relative;
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 5vh, 3.5rem) 0;
+}
+
+.converging-paths-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.chapter-two__verses {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2rem, 4.5vh, 3.25rem);
+  text-align: center;
+}
+
+.chapter-two__verse {
+  margin: 0 auto;
+  max-width: 32rem;
+  padding: 1rem 2rem;
+  background: rgba(252, 250, 247, 0.9);
+  border-top: var(--border-gold-soft);
+  border-bottom: var(--border-gold-soft);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1.3rem, 1.05rem + 0.85vw, 1.8rem);
+  line-height: 1.48;
+  color: var(--color-charcoal);
+}
+
+.chapter-two__verse--3 {
+  color: var(--color-crimson);
+}
+
+.chapter-two__milestones-band {
+  background: var(--surface-day);
+  padding: clamp(4rem, 9vh, 6.5rem) var(--gutter);
+}
+
+.environmental-timeline {
+  list-style: none;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 2.5rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(2rem, 4vw, 4rem);
+  border-top: var(--border-gold);
+}
+
+.environmental-timeline__item {
+  position: relative;
+  padding-top: 0.75rem;
+}
+
+.environmental-timeline__marker {
+  position: absolute;
+  top: -2.5rem;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  background: var(--color-crimson);
+  border: 1px solid var(--color-gold);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.environmental-timeline__era {
+  display: inline-block;
+  margin-bottom: 0.35rem;
+  font-family: var(--font-ceremonial);
+  font-size: 0.7rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--color-antique-gold);
+}
+
+.environmental-timeline__date {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-ceremonial);
+  font-size: 0.74rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-crimson);
+}
+
+.environmental-timeline__title {
+  margin: 0 0 0.65rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.55rem;
+  color: var(--color-charcoal);
+}
+
+.environmental-timeline__desc {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 300;
+  font-size: var(--text-base);
+  color: var(--ink-muted);
+  line-height: 1.72;
+}
+
+/* CHAPTER III — Sun-Drenched Courtyard Archway */
+.chapter-three {
+  position: relative;
+  min-height: 105svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(5.5rem, 12vh, 9rem) var(--gutter);
+  overflow: clip;
+  background: var(--surface-day);
+}
+
+.chapter-three__backdrop {
+  position: absolute;
+  inset: -4%;
+  z-index: 0;
+  will-change: transform;
+}
+
+.chapter-three__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.courtyard-curtain {
+  position: absolute;
+  top: -5%;
+  bottom: -5%;
+  width: clamp(4.5rem, 12vw, 13rem);
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 245, 229, 0.48) 0%,
+    rgba(252, 250, 247, 0.16) 55%,
+    transparent 100%
+  );
+  filter: blur(1px);
+  transform: skewX(calc(var(--wind-gust, 0) * 3.8deg))
+    translateX(calc(var(--wind-gust, 0) * 16px));
+  transform-origin: top center;
+}
+
+.courtyard-curtain--left {
+  left: 0;
+}
+
+.courtyard-curtain--right {
+  right: 0;
+  transform: scaleX(-1) skewX(calc(var(--wind-gust, 0) * -3.8deg))
+    translateX(calc(var(--wind-gust, 0) * -16px));
+}
+
+.courtyard-sunbeams {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 58% 65% at 50% 35%,
+    rgba(255, 250, 240, 0.25) 0%,
+    transparent 75%
+  );
+}
+
+.chapter-three__invitation {
+  position: relative;
+  z-index: 6;
+  max-width: 44rem;
+  text-align: center;
+  padding: clamp(2.5rem, 5.5vw, 4.25rem) clamp(1.75rem, 5vw, 3.75rem);
+}
+
+.chapter-three__title {
+  margin-bottom: 0.5rem;
+}
+
+.chapter-three__lead {
+  margin: 1.4rem auto 1.85rem;
+  max-width: 34ch;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1.3rem, 1.05rem + 0.85vw, 1.75rem);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.chapter-three__names {
+  margin: 0 0 1.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.75rem 1.15rem;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(2rem, 1.4rem + 2vw, 3.25rem);
+  letter-spacing: 0.03em;
+  color: var(--color-charcoal);
+}
+
+.chapter-three__and {
+  font-style: italic;
+  font-size: 0.76em;
+  color: var(--color-crimson);
+}
+
+.chapter-three__sub {
+  margin: 0 auto;
+  max-width: 38ch;
+  font-family: var(--font-body);
+  font-weight: 300;
+  font-size: var(--text-base);
+  color: var(--ink-muted);
+}
+
+@media (max-width: 860px) {
+  .editorial-portraits {
+    grid-template-columns: 1fr;
+    max-width: 28rem;
+    margin-inline: auto;
+  }
+
+  .editorial-portrait--groom {
+    margin-top: 0;
+  }
+
+  .environmental-timeline {
+    grid-template-columns: 1fr;
+    border-top: none;
+    border-left: var(--border-gold);
+    padding-top: 0;
+    padding-left: 1.75rem;
+    gap: 2.25rem;
+  }
+
+  .environmental-timeline__item {
+    padding-top: 0;
+  }
+
+  .environmental-timeline__marker {
+    top: 0.45rem;
+    left: -1.75rem;
+    transform: translate(-50%, 0) rotate(45deg);
+  }
+}

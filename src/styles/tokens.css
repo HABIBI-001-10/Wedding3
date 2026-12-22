@@ -1,0 +1,49 @@
+:root {
+  /* Refined Luxury Palette — 60% Pearl/Warm Ivory, 30% Botanical/Sandstone, 10% Crimson/Gold */
+  --color-pearl: #fcfaf7;
+  --color-ivory: #fff5e5;
+  --color-gold: #c5a059;
+  --color-antique-gold: #9a7b38;
+  --color-crimson: #a52a3a;
+  --color-burgundy: #792330;
+  --color-botanical: #71865c;
+  --color-sandstone: #d9c6a5;
+  --color-charcoal: #362d2d;
+
+  /* Semantic Tokens */
+  --surface-day: #fcfaf7;
+  --surface-warm: #fff5e5;
+  --surface-sand: #f4ece0;
+  --ink-dark: #362d2d;
+  --ink-muted: #6b5e57;
+  --ink-light: #fcfaf7;
+
+  /* Typography — Max 3 Primary Typefaces + Script Accent */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-ceremonial: 'Cinzel', Georgia, serif;
+  --font-body: 'Outfit', system-ui, -apple-system, sans-serif;
+  --font-script: 'Pinyon Script', cursive;
+
+  /* Fluid Editorial Scale */
+  --text-xs: clamp(0.72rem, 0.68rem + 0.18vw, 0.82rem);
+  --text-sm: clamp(0.88rem, 0.84rem + 0.2vw, 0.98rem);
+  --text-base: clamp(1rem, 0.95rem + 0.22vw, 1.12rem);
+  --text-lg: clamp(1.25rem, 1.1rem + 0.6vw, 1.6rem);
+  --text-xl: clamp(1.65rem, 1.3rem + 1.4vw, 2.5rem);
+  --text-2xl: clamp(2.25rem, 1.6rem + 2.6vw, 3.85rem);
+  --text-hero: clamp(2.85rem, 1.8rem + 4.4vw, 5.4rem);
+
+  /* Editorial Layout & Rhythm */
+  --container-max: 76rem;
+  --gutter: clamp(1.25rem, 4.5vw, 4.5rem);
+
+  /* Subtle Architectural Depth */
+  --shadow-soft: 0 22px 52px rgba(54, 45, 45, 0.1);
+  --shadow-plate: 0 26px 60px rgba(54, 45, 45, 0.14), 0 4px 16px rgba(54, 45, 45, 0.06);
+  --border-gold: 1px solid rgba(197, 160, 89, 0.42);
+  --border-gold-soft: 1px solid rgba(197, 160, 89, 0.24);
+
+  /* Luxury Motion Curves */
+  --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-gentle: cubic-bezier(0.37, 0, 0.63, 1);
+}

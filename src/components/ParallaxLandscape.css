@@ -1,0 +1,86 @@
+.parallax-landscape {
+  position: relative;
+  overflow: clip;
+  view-timeline: --landscape-tl block;
+  background-color: var(--surface-day);
+}
+
+.parallax-landscape__bg {
+  position: absolute;
+  inset: -12% 0;
+  z-index: 0;
+  will-change: transform;
+}
+
+.parallax-landscape__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@supports ((animation-timeline: view()) and (animation-range: entry)) {
+  @keyframes landscapeParallax {
+    from {
+      transform: translate3d(0, -6%, 0) scale(1.08);
+    }
+    to {
+      transform: translate3d(0, 6%, 0) scale(1.08);
+    }
+  }
+
+  .parallax-landscape__bg {
+    animation: landscapeParallax linear both;
+    animation-timeline: --landscape-tl;
+    animation-range: entry 0% exit 100%;
+  }
+}
+
+.parallax-landscape__atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Bright pearl-ivory edge blends — preserves sunlit photography clarity */
+.parallax-landscape--golden .parallax-landscape__atmosphere {
+  background: linear-gradient(
+    180deg,
+    rgba(252, 250, 247, 0.94) 0%,
+    rgba(252, 250, 247, 0.16) 28%,
+    rgba(252, 250, 247, 0.14) 72%,
+    rgba(252, 250, 247, 0.96) 100%
+  );
+}
+
+.parallax-landscape--garden .parallax-landscape__atmosphere {
+  background: linear-gradient(
+    180deg,
+    rgba(252, 250, 247, 0.94) 0%,
+    rgba(255, 245, 229, 0.22) 28%,
+    rgba(255, 245, 229, 0.2) 72%,
+    rgba(252, 250, 247, 0.96) 100%
+  );
+}
+
+.parallax-landscape--cloister .parallax-landscape__atmosphere {
+  background: linear-gradient(
+    180deg,
+    rgba(252, 250, 247, 0.94) 0%,
+    rgba(255, 252, 245, 0.14) 35%,
+    rgba(255, 252, 245, 0.16) 70%,
+    rgba(252, 250, 247, 0.96) 100%
+  );
+}
+
+.parallax-landscape__content {
+  position: relative;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parallax-landscape__bg {
+    animation: none !important;
+    transform: none !important;
+  }
+}

@@ -1,0 +1,55 @@
+.chapter-transition {
+  position: relative;
+  min-height: clamp(7rem, 15vh, 11rem);
+  padding: clamp(2.5rem, 5.5vh, 4rem) var(--gutter);
+  display: grid;
+  place-items: center;
+  background: linear-gradient(
+    180deg,
+    var(--surface-day) 0%,
+    var(--surface-warm) 50%,
+    var(--surface-day) 100%
+  );
+  overflow: clip;
+}
+
+.chapter-transition__sunwash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 64% 72% at 50% 50%,
+    rgba(255, 252, 245, 0.8) 0%,
+    transparent 75%
+  );
+  transform: translate3d(calc(var(--wind-gust, 0) * 30px), 0, 0);
+  pointer-events: none;
+}
+
+.chapter-transition__breeze-ribbon {
+  position: absolute;
+  inset: 48% -15% auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(197, 160, 89, 0.45) 30%,
+    rgba(165, 42, 58, 0.25) 50%,
+    rgba(197, 160, 89, 0.45) 70%,
+    transparent 100%
+  );
+  transform: translate3d(calc(var(--wind-gust, 0) * 45px), 0, 0);
+  pointer-events: none;
+}
+
+.chapter-transition__verse {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding: 0.4rem 1.25rem;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(1.1rem, 0.95rem + 0.45vw, 1.38rem);
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  text-align: center;
+}
