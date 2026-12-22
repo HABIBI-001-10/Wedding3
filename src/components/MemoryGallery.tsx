@@ -4,7 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { weddingConfig, type GalleryItem } from '../config/weddingConfig';
 import { useWind } from '../context/WindContext';
-import { ResponsivePicture } from './ResponsivePicture';
+import { imageUrl, ResponsivePicture } from './ResponsivePicture';
 import './MemoryGallery.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -52,7 +52,7 @@ export const MemoryGallery: React.FC = () => {
             img,
             { scale: 1.09, yPercent: -3 },
             {
-              scale: 1.0,
+              scale: 1.07,
               yPercent: 3,
               ease: 'none',
               scrollTrigger: {
@@ -124,12 +124,7 @@ export const MemoryGallery: React.FC = () => {
       let pressedOutside = false;
       const outside = (e: PointerEvent) => {
         const r = dialog.getBoundingClientRect();
-        return (
-          e.clientX < r.left ||
-          e.clientX > r.right ||
-          e.clientY < r.top ||
-          e.clientY > r.bottom
-        );
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
       };
       const onPointerDown = (e: PointerEvent) => {
         pressedOutside = outside(e);
@@ -172,10 +167,7 @@ export const MemoryGallery: React.FC = () => {
 
         <div className="memory-gallery">
           {items.map((item, idx) => (
-            <figure
-              key={item.id}
-              className={`memory-plate memory-plate--${item.layout}`}
-            >
+            <figure key={item.id} className={`memory-plate memory-plate--${item.layout}`}>
               <button
                 type="button"
                 className="memory-plate__trigger"
@@ -185,6 +177,8 @@ export const MemoryGallery: React.FC = () => {
               >
                 <ResponsivePicture
                   srcBase={item.srcBase}
+                  lazy
+                  sizes="(max-width: 840px) 94vw, 65vw"
                   alt={item.alt}
                   className="memory-plate__img"
                 />
@@ -202,6 +196,7 @@ export const MemoryGallery: React.FC = () => {
       {/* Native Accessible Fullscreen Lightbox */}
       <dialog
         ref={dialogRef}
+        data-lenis-prevent
         className="memory-lightbox"
         {...({ closedby: 'any' } as React.HTMLAttributes<HTMLDialogElement>)}
         aria-labelledby="lightbox-title"
@@ -249,13 +244,11 @@ export const MemoryGallery: React.FC = () => {
 
               <figure className="memory-lightbox__figure">
                 <img
-                  src={`/images/${activeItem.srcBase}-lg.webp`}
+                  src={imageUrl(activeItem.srcBase + '-lg.webp')}
                   alt={activeItem.alt}
                   className="memory-lightbox__img"
                 />
-                <figcaption className="memory-lightbox__caption">
-                  {activeItem.caption}
-                </figcaption>
+                <figcaption className="memory-lightbox__caption">{activeItem.caption}</figcaption>
               </figure>
 
               <button

@@ -5,125 +5,73 @@ interface WindContextValue {
   windRef: React.MutableRefObject<WindState>;
   reducedMotion: boolean;
   setScrollMetrics: (velocity: number, progress: number) => void;
-  setCurtainDensity: (density: number) => void;
 }
 
-const initialWindState: WindState = {
-  direction: 1,
-  intensity: 0.3,
-  baseIntensity: 0.3,
+const initial: WindState = {
+  intensity: 0.22,
   scrollBoost: 0,
   gust: 0,
-  scrollVelocity: 0,
   scrollProgress: 0,
+  direction: 1,
   curtainDensity: 0,
+  sweep: 0,
+  travel: 0,
+  garden: 1,
   reducedMotion: false,
 };
-
 const WindContext = createContext<WindContextValue | null>(null);
+const preference = '(prefers-reduced-motion: reduce)';
 
 export const WindProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const windRef = useRef<WindState>({ ...initialWindState });
-  const targetCurtainRef = useRef(0);
-  const [reducedMotion, setReducedMotion] = useState<boolean>(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false
-  );
-
+  const windRef = useRef<WindState>({ ...initial });
+  const [reducedMotion, setReduced] = useState(() => matchMedia(preference).matches);
+  const direction = useRef(1);
   useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = () => {
-      setReducedMotion(mq.matches);
-      windRef.current.reducedMotion = mq.matches;
-    };
-    onChange();
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    const mq = matchMedia(preference);
+    const sync = () => setReduced(mq.matches);
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
   }, []);
 
   useEffect(() => {
-    let rafId = 0;
-    const startTime = performance.now();
-
-    const tick = (now: number) => {
-      const elapsed = (now - startTime) * 0.001;
-      const state = windRef.current;
-
-      if (state.reducedMotion) {
-        state.intensity = 0.06;
-        state.gust = 0;
-        state.scrollBoost = 0;
-        state.curtainDensity = 0;
-        document.documentElement.style.setProperty('--wind-gust', '0');
-        document.documentElement.style.setProperty('--wind-intensity', '0.06');
-        document.documentElement.style.setProperty('--wind-curtain', '0');
-        return;
-      }
-
-      const gust = sampleWindNoise(elapsed);
-      state.gust = gust;
-
-      // Smoothly decay scroll boost back toward gentle ambient breeze when visitor stops scrolling
-      state.scrollBoost = lerp(state.scrollBoost, 0, 0.042);
-      state.scrollVelocity = lerp(state.scrollVelocity, 0, 0.075);
-      state.curtainDensity = lerp(state.curtainDensity, targetCurtainRef.current, 0.14);
-
-      const targetIntensity = clamp(
-        state.baseIntensity +
-          Math.abs(gust) * 0.22 +
-          state.scrollBoost +
-          state.curtainDensity * 1.1,
-        0.22,
-        2.35
-      );
-      state.intensity = lerp(state.intensity, targetIntensity, 0.08);
-
-      document.documentElement.style.setProperty('--wind-gust', gust.toFixed(4));
-      document.documentElement.style.setProperty('--wind-intensity', state.intensity.toFixed(4));
-      document.documentElement.style.setProperty('--wind-curtain', state.curtainDensity.toFixed(4));
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    if (!reducedMotion) {
-      rafId = requestAnimationFrame(tick);
-    } else {
-      windRef.current.reducedMotion = true;
+    const w = windRef.current;
+    if (reducedMotion) {
+      Object.assign(w, initial, { reducedMotion: true, intensity: 0.1 });
+      return;
     }
-
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
+    w.reducedMotion = false;
+    let last = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      w.gust = sampleWindNoise(now * 0.001);
+      w.scrollBoost *= Math.exp(-4.2 * dt);
+      w.direction = lerp(w.direction, direction.current, 1 - Math.exp(-5 * dt));
+      // Ease the breeze out when the reader stops in the middle of a transition.
+      const pressure = w.scrollBoost * (0.54 + 0.92 * w.curtainDensity);
+      w.intensity = lerp(w.intensity, 0.18 + 0.13 * Math.abs(w.gust) + pressure, 1 - Math.exp(-6 * dt));
+      frame = requestAnimationFrame(tick);
     };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
   }, [reducedMotion]);
 
   const setScrollMetrics = useCallback((velocity: number, progress: number) => {
-    const state = windRef.current;
-    state.scrollProgress = clamp(progress, 0, 1);
-    state.scrollVelocity = velocity;
-    if (Math.abs(velocity) > 0.25) {
-      state.direction = velocity > 0 ? 1 : -1;
-    }
-    const speed = Math.abs(velocity);
-    const boostTarget = clamp(speed * 0.036, 0, 1.45);
-    state.scrollBoost = Math.max(state.scrollBoost, boostTarget);
+    const w = windRef.current;
+    w.scrollProgress = clamp(progress, 0, 1);
+    if (Math.abs(velocity) > 0.25) direction.current = Math.sign(velocity);
+    w.scrollBoost = Math.max(w.scrollBoost, clamp(Math.abs(velocity) * 0.047, 0, 1.25));
   }, []);
-
-  const setCurtainDensity = useCallback((density: number) => {
-    targetCurtainRef.current = clamp(density, 0, 1);
-  }, []);
-
   return (
-    <WindContext.Provider value={{ windRef, reducedMotion, setScrollMetrics, setCurtainDensity }}>
+    <WindContext.Provider value={{ windRef, reducedMotion, setScrollMetrics }}>
       {children}
     </WindContext.Provider>
   );
 };
 
-export function useWind(): WindContextValue {
+export function useWind() {
   const ctx = useContext(WindContext);
-  if (!ctx) {
-    throw new Error('useWind must be used within a WindProvider');
-  }
+  if (!ctx) throw new Error('useWind requires WindProvider');
   return ctx;
 }

@@ -70,7 +70,9 @@
   font-weight: 400;
   font-size: max(1rem, 1em);
   line-height: 1.5;
-  transition: border-color 0.25s ease, background-color 0.25s ease;
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease;
 }
 
 .rsvp-textarea {
@@ -239,5 +241,31 @@
 @media (max-width: 580px) {
   .rsvp-radio-group {
     grid-template-columns: 1fr;
+  }
+}
+
+.rsvp-fieldset,
+.rsvp-field,
+.rsvp-radio-option,
+.rsvp-ledger {
+  min-width: 0;
+}
+.rsvp-ledger,
+.rsvp-confirmation {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .chapter-six__inner {
+    padding-inline: 0.75rem;
+  }
+  .rsvp-folio {
+    padding-inline: 1.65rem;
+  }
+  .rsvp-legend,
+  .rsvp-label {
+    letter-spacing: 0.13em;
+  }
+  .rsvp-ledger__head {
+    flex-wrap: wrap;
   }
 }

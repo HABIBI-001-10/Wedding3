@@ -2,11 +2,16 @@
   position: relative;
 }
 
-/* CHAPTER I — Sunlit Vista + Airy Pearl Ivory Portraits */
-.chapter-one__vista {
-  min-height: 58svh;
-  display: grid;
-  place-items: center;
+.story-dedication {
+  font: italic 400 clamp(1.65rem, 3.1vw, 3.2rem)/1.24 var(--font-display);
+  color: var(--color-burgundy);
+  max-width: 28ch;
+  margin: 0 auto;
+  padding: clamp(4rem, 10vh, 8rem) var(--gutter) 0;
+  text-align: center;
+  text-wrap: balance;
+}
+.chapter-one__editorial {
   padding: clamp(4.5rem, 10vh, 7.5rem) var(--gutter);
 }
 
@@ -37,7 +42,7 @@
 }
 
 .editorial-portraits {
-  max-width: var(--container-max);
+  max-width: 63rem;
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -55,12 +60,13 @@
   overflow: hidden;
   aspect-ratio: 3 / 4;
   background: var(--surface-warm);
-  box-shadow: var(--shadow-plate);
+  border-radius: 50% 50% 0 0 / 38% 38% 0 0;
 }
 
 .editorial-portrait__frame::after {
   content: '';
   position: absolute;
+  border-radius: inherit;
   inset: 0.75rem;
   border: 1px solid rgba(252, 250, 247, 0.72);
   pointer-events: none;
@@ -111,80 +117,54 @@
   line-height: 1.75;
 }
 
-.editorial-demo-note {
-  margin: 4rem auto 0;
-  max-width: 34rem;
-  text-align: center;
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 0.98rem;
-  color: var(--ink-muted);
-}
-
-/* CHAPTER II — Sunlit Garden & Open Environmental Timeline */
 .chapter-two__landscape {
-  min-height: 92svh;
+  display: grid;
+  grid-template-columns: 53% 47%;
+  background: #f6eddf;
 }
-
-.chapter-two__inner {
-  max-width: var(--container-max);
-  margin: 0 auto;
-  padding: clamp(5rem, 11vh, 8.5rem) var(--gutter);
-}
-
-.chapter-two__header {
-  max-width: 38rem;
-  margin: 0 auto clamp(2.5rem, 6vh, 4rem);
-  padding: 1.5rem 2rem;
-  text-align: center;
-  background: rgba(252, 250, 247, 0.88);
-  border-top: var(--border-gold);
-  border-bottom: var(--border-gold);
-  backdrop-filter: blur(5px);
-}
-
-.converging-stage {
-  position: relative;
-  max-width: 50rem;
-  margin: 0 auto;
-  padding: clamp(2rem, 5vh, 3.5rem) 0;
-}
-
-.converging-paths-svg {
+.chapter-two__landscape .parallax-landscape__bg {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  opacity: 0.9;
+  right: 47%;
 }
-
-.chapter-two__verses {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(2rem, 4.5vh, 3.25rem);
+.chapter-two__landscape .parallax-landscape__content {
+  grid-column: 2;
+  background: #f6eddf;
+  display: grid;
+  place-items: center;
+}
+.chapter-two__inner {
+  padding: clamp(4rem, 9vw, 10rem) clamp(2rem, 5vw, 6rem);
+  max-width: 42rem;
   text-align: center;
 }
-
-.chapter-two__verse {
-  margin: 0 auto;
-  max-width: 32rem;
-  padding: 1rem 2rem;
-  background: rgba(252, 250, 247, 0.9);
-  border-top: var(--border-gold-soft);
-  border-bottom: var(--border-gold-soft);
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
-  font-size: clamp(1.3rem, 1.05rem + 0.85vw, 1.8rem);
-  line-height: 1.48;
-  color: var(--color-charcoal);
+.chapter-two__header::after {
+  content: '';
+  display: block;
+  width: 45px;
+  margin: 2rem auto;
+  border-top: var(--border-gold);
 }
-
+.chapter-two__verse {
+  font: italic 450 clamp(1.25rem, 1.76vw, 1.7rem)/1.4 var(--font-display);
+  color: var(--ink-muted);
+  text-wrap: balance;
+  margin: 0 auto 0.85rem;
+}
 .chapter-two__verse--3 {
-  color: var(--color-crimson);
+  color: var(--color-burgundy);
+}
+@media (max-width: 780px) {
+  .chapter-two__landscape {
+    display: block;
+  }
+  .chapter-two__landscape .parallax-landscape__bg {
+    position: relative;
+    inset: auto;
+    height: 54svh;
+  }
+  .chapter-two__landscape .parallax-landscape__bg img {
+    object-position: 65% center;
+  }
 }
 
 .chapter-two__milestones-band {
@@ -258,7 +238,7 @@
 /* CHAPTER III — Sun-Drenched Courtyard Archway */
 .chapter-three {
   position: relative;
-  min-height: 105svh;
+  min-height: 100svh;
   display: grid;
   place-items: center;
   padding: clamp(5.5rem, 12vh, 9rem) var(--gutter);
@@ -279,51 +259,21 @@
   object-fit: cover;
 }
 
-.courtyard-curtain {
-  position: absolute;
-  top: -5%;
-  bottom: -5%;
-  width: clamp(4.5rem, 12vw, 13rem);
-  z-index: 2;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 245, 229, 0.48) 0%,
-    rgba(252, 250, 247, 0.16) 55%,
-    transparent 100%
-  );
-  filter: blur(1px);
-  transform: skewX(calc(var(--wind-gust, 0) * 3.8deg))
-    translateX(calc(var(--wind-gust, 0) * 16px));
-  transform-origin: top center;
-}
-
-.courtyard-curtain--left {
-  left: 0;
-}
-
-.courtyard-curtain--right {
-  right: 0;
-  transform: scaleX(-1) skewX(calc(var(--wind-gust, 0) * -3.8deg))
-    translateX(calc(var(--wind-gust, 0) * -16px));
-}
-
-.courtyard-sunbeams {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse 58% 65% at 50% 35%,
-    rgba(255, 250, 240, 0.25) 0%,
-    transparent 75%
-  );
+.chapter-three__link {
+  display: inline-flex;
+  padding: 1.5rem 0 0.4rem;
+  border-bottom: 1px solid currentColor;
+  font: 550 0.72rem/1.5 var(--font-ceremonial);
+  text-decoration: none;
+  text-transform: uppercase;
+  color: var(--color-burgundy);
+  letter-spacing: 0.15em;
 }
 
 .chapter-three__invitation {
   position: relative;
   z-index: 6;
-  max-width: 44rem;
+  max-width: 40rem;
   text-align: center;
   padding: clamp(2.5rem, 5.5vw, 4.25rem) clamp(1.75rem, 5vw, 3.75rem);
 }

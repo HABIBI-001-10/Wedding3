@@ -1,50 +1,24 @@
-.audio-dock {
-  position: fixed;
-  right: clamp(1rem, 3vw, 2.25rem);
-  bottom: clamp(1rem, 3vw, 2.25rem);
-  z-index: 90;
-}
-
 .audio-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 44px;
-  padding: 0.55rem 1.15rem;
-  background: rgba(252, 250, 247, 0.9);
-  border: 1px solid rgba(197, 160, 89, 0.55);
-  color: var(--color-charcoal);
-  font-family: var(--font-ceremonial);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   cursor: pointer;
-  backdrop-filter: blur(6px);
-  box-shadow: 0 8px 24px rgba(54, 45, 45, 0.1);
-  transition: border-color 0.35s ease, background-color 0.35s ease, color 0.35s ease;
+  border-radius: 50%;
+  border: 1px solid #ac864f80;
+  background: #fff9eff0;
+  color: var(--color-burgundy);
+  transition:
+    border-color 0.3s,
+    background 0.3s;
 }
-
-.audio-toggle:hover {
-  border-color: var(--color-crimson);
-  background: var(--color-ivory);
+.audio-toggle:is(:hover, [aria-pressed='true']) {
+  border-color: currentColor;
+  background: #fff;
 }
-
 .audio-indicator {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  color: var(--color-antique-gold);
-  transition: color 0.35s ease;
-}
-
-.audio-indicator.is-active {
-  color: var(--color-crimson);
-}
-
-@media (max-width: 640px) {
-  .audio-toggle {
-    padding: 0.5rem 0.85rem;
-    font-size: 0.66rem;
-    letter-spacing: 0.14em;
-  }
+  justify-content: center;
 }

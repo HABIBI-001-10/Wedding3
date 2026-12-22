@@ -7,20 +7,19 @@ interface ParallaxLandscapeProps {
   alt: string;
   className?: string;
   children?: React.ReactNode;
-  tint?: 'golden' | 'garden' | 'cloister' | 'twilight';
+  tint?: 'garden' | 'cloister';
 }
 
 /**
  * Multi-layer bright sunlit atmospheric landscape frame using native CSS view-timeline
  * parallax with an IntersectionObserver + prefers-reduced-motion fallback.
- * Images remain radiant and un-muddied; edges melt gently into sunlit ivory.
  */
 export const ParallaxLandscape: React.FC<ParallaxLandscapeProps> = ({
   srcBase,
   alt,
   className = '',
   children,
-  tint = 'golden',
+  tint = 'garden',
 }) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const bgLayerRef = useRef<HTMLDivElement>(null);
@@ -30,9 +29,7 @@ export const ParallaxLandscape: React.FC<ParallaxLandscapeProps> = ({
     const bgLayer = bgLayerRef.current;
     if (!wrapper || !bgLayer) return;
 
-    const supportsNative = CSS.supports(
-      '(animation-timeline: view()) and (animation-range: entry)'
-    );
+    const supportsNative = CSS.supports('(animation-timeline: view()) and (animation-range: entry)');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (supportsNative || reduced) return;
@@ -77,7 +74,6 @@ export const ParallaxLandscape: React.FC<ParallaxLandscapeProps> = ({
           lazy={false}
         />
       </div>
-      <div className="parallax-landscape__atmosphere" aria-hidden="true" />
       <div className="parallax-landscape__content">{children}</div>
     </div>
   );

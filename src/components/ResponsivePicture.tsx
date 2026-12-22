@@ -1,5 +1,3 @@
-import React from 'react';
-
 interface ResponsivePictureProps {
   srcBase: string;
   mobileSrcBase?: string;
@@ -12,11 +10,9 @@ interface ResponsivePictureProps {
   height?: number;
 }
 
-/**
- * Renders responsive WebP + JPEG <picture> sources with explicit priority and lazy-loading rules
- * following Modern Web Guidance (never combine fetchpriority="high" with loading="lazy").
- */
-export const ResponsivePicture: React.FC<ResponsivePictureProps> = ({
+export const imageUrl = (file: string) => `${import.meta.env.BASE_URL}images/${file}`;
+
+export function ResponsivePicture({
   srcBase,
   mobileSrcBase,
   alt,
@@ -26,36 +22,38 @@ export const ResponsivePicture: React.FC<ResponsivePictureProps> = ({
   lazy = false,
   width,
   height,
-}) => {
-  const fetchPriorityAttr =
-    priority === 'high' ? 'high' : priority === 'low' ? 'low' : undefined;
-  const shouldLazy = priority === 'high' ? false : lazy;
-
+}: ResponsivePictureProps) {
+  const set = (name: string, md: number, lg: number) =>
+    `${imageUrl(name + '-md.webp')} ${md}w, ${imageUrl(name + '-lg.webp')} ${lg}w`;
+  const portrait = '(max-aspect-ratio: 1/1)';
   return (
     <picture>
       {mobileSrcBase && (
-        <source
-          media="(max-width: 767px)"
-          type="image/webp"
-          srcSet={`/images/${mobileSrcBase}-md.webp 540w, /images/${mobileSrcBase}-lg.webp 720w`}
-          sizes="100vw"
-        />
+        <>
+          <source
+            media={portrait}
+            type="image/webp"
+            srcSet={set(mobileSrcBase, 560, 941)}
+            sizes="100vw"
+          />
+          <source media={portrait} type="image/jpeg" srcSet={imageUrl(mobileSrcBase + '-lg.jpg')} />
+        </>
       )}
       <source
         type="image/webp"
-        srcSet={`/images/${srcBase}-md.webp 800w, /images/${srcBase}-lg.webp 1400w`}
+        srcSet={mobileSrcBase ? set(srcBase, 960, 1672) : set(srcBase, 800, width ?? 1344)}
         sizes={sizes}
       />
       <img
-        src={`/images/${srcBase}-lg.jpg`}
+        src={imageUrl(srcBase + '-lg.jpg')}
         alt={alt}
         className={className}
         width={width}
         height={height}
         decoding={priority === 'high' ? 'sync' : 'async'}
-        loading={shouldLazy ? 'lazy' : undefined}
-        fetchPriority={fetchPriorityAttr}
+        loading={lazy && priority !== 'high' ? 'lazy' : 'eager'}
+        fetchPriority={priority === 'normal' ? undefined : priority}
       />
     </picture>
   );
-};
+}

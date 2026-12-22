@@ -35,44 +35,6 @@
   }
 }
 
-.parallax-landscape__atmosphere {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
-
-/* Bright pearl-ivory edge blends — preserves sunlit photography clarity */
-.parallax-landscape--golden .parallax-landscape__atmosphere {
-  background: linear-gradient(
-    180deg,
-    rgba(252, 250, 247, 0.94) 0%,
-    rgba(252, 250, 247, 0.16) 28%,
-    rgba(252, 250, 247, 0.14) 72%,
-    rgba(252, 250, 247, 0.96) 100%
-  );
-}
-
-.parallax-landscape--garden .parallax-landscape__atmosphere {
-  background: linear-gradient(
-    180deg,
-    rgba(252, 250, 247, 0.94) 0%,
-    rgba(255, 245, 229, 0.22) 28%,
-    rgba(255, 245, 229, 0.2) 72%,
-    rgba(252, 250, 247, 0.96) 100%
-  );
-}
-
-.parallax-landscape--cloister .parallax-landscape__atmosphere {
-  background: linear-gradient(
-    180deg,
-    rgba(252, 250, 247, 0.94) 0%,
-    rgba(255, 252, 245, 0.14) 35%,
-    rgba(255, 252, 245, 0.16) 70%,
-    rgba(252, 250, 247, 0.96) 100%
-  );
-}
-
 .parallax-landscape__content {
   position: relative;
   z-index: 2;
